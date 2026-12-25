@@ -1,0 +1,418 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Calculator, Check, Loader2, LogOut, Smartphone } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import { calculateTDEE } from '../lib/nutrition';
+import type { ActivityLevel, Gender } from '../types/database';
+
+const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
+  sedentary: 'Sedeći (malo kretanja)',
+  light: 'Lagan (trening 1-3x nedeljno)',
+  moderate: 'Umeren (trening 3-5x nedeljno)',
+  active: 'Aktivan (trening 6-7x nedeljno)',
+  very_active: 'Veoma aktivan (fizički posao + trening)',
+};
+
+export function ProfilePage() {
+  const { user, profile, refreshProfile, signOut } = useAuth();
+
+  const [fullName, setFullName] = useState('');
+  const [kcalGoal, setKcalGoal] = useState('2200');
+  const [proteinGoal, setProteinGoal] = useState('150');
+  const [carbsGoal, setCarbsGoal] = useState('220');
+  const [fatGoal, setFatGoal] = useState('70');
+  const [waterGoal, setWaterGoal] = useState('2500');
+  const [targetWeight, setTargetWeight] = useState('');
+
+  // TDEE calculator inputs
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [gender, setGender] = useState<Gender>('male');
+  const [age, setAge] = useState('25');
+  const [heightCm, setHeightCm] = useState('180');
+  const [currentWeight, setCurrentWeight] = useState('80');
+  const [activityLevel, setActivityLevel] = useState<ActivityLevel>('moderate');
+  const [goalDelta, setGoalDelta] = useState(-350);
+
+  const [saving, setSaving] = useState(false);
+  const [savedBanner, setSavedBanner] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!profile) return;
+    setFullName(profile.full_name ?? '');
+    setKcalGoal(String(profile.daily_calorie_goal));
+    setProteinGoal(String(profile.protein_goal));
+    setCarbsGoal(String(profile.carbs_goal));
+    setFatGoal(String(profile.fat_goal));
+    setWaterGoal(String(profile.water_goal_ml));
+    setTargetWeight(profile.target_weight_kg ? String(profile.target_weight_kg) : '');
+
+    if (profile.gender) setGender(profile.gender);
+    if (profile.height_cm) setHeightCm(String(profile.height_cm));
+    if (profile.birth_year) {
+      setAge(String(Math.max(12, new Date().getFullYear() - profile.birth_year)));
+    }
+    if (profile.activity_level) setActivityLevel(profile.activity_level);
+  }, [profile]);
+
+  const tdeeResult = calculateTDEE({
+    gender,
+    age: Number(age) || 25,
+    heightCm: Number(heightCm) || 180,
+    weightKg: Number(currentWeight.replace(',', '.')) || 80,
+    activityLevel,
+    goalDeltaKcal: goalDelta,
+  });
+
+  const handleSave = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setError(null);
+    setSavedBanner(false);
+    setSaving(true);
+
+    try {
+      const parsedAge = Number(age);
+      const birthYear =
+        Number.isFinite(parsedAge) && parsedAge > 10 && parsedAge < 110
+          ? new Date().getFullYear() - Math.round(parsedAge)
+          : null;
+
+      const parsedHeight = Number(heightCm);
+      const parsedTargetW = targetWeight.trim()
+        ? Number(targetWeight.replace(',', '.'))
+        : null;
+
+      const { error: updErr } = await supabase
+        .from('profiles')
+        .update({
+          full_name: fullName.trim() || null,
+          daily_calorie_goal: Math.max(800, parseInt(kcalGoal, 10) || 2200),
+          protein_goal: Math.max(0, parseInt(proteinGoal, 10) || 150),
+          carbs_goal: Math.max(0, parseInt(carbsGoal, 10) || 220),
+          fat_goal: Math.max(0, parseInt(fatGoal, 10) || 70),
+          water_goal_ml: Math.max(500, parseInt(waterGoal, 10) || 2500),
+          target_weight_kg: parsedTargetW,
+          gender,
+          height_cm: Number.isFinite(parsedHeight) && parsedHeight > 80 ? Math.round(parsedHeight) : null,
+          birth_year: birthYear,
+          activity_level: activityLevel,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', user.id);
+
+      if (updErr) throw updErr;
+      await refreshProfile();
+      setSavedBanner(true);
+      window.setTimeout(() => setSavedBanner(false), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Greška pri čuvanju profila.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const applyTdee = () => {
+    setKcalGoal(String(tdeeResult.targetCalories));
+    setProteinGoal(String(tdeeResult.protein));
+    setCarbsGoal(String(tdeeResult.carbs));
+    setFatGoal(String(tdeeResult.fat));
+    setCalcOpen(false);
+  };
+
+  return (
+    <div className="space-y-4">
+      <header className="pt-1 flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight">Profil i Ciljevi</h1>
+          <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="px-3.5 py-2 rounded-2xl bg-slate-900 hover:bg-rose-500/15 border border-slate-800 hover:border-rose-500/30 text-slate-300 hover:text-rose-300 text-xs font-medium flex items-center gap-1.5 transition"
+        >
+          <LogOut className="w-3.5 h-3.5" /> Odjavi se
+        </button>
+      </header>
+
+      {/* TDEE Calculator Accordion */}
+      <section className="rounded-3xl bg-slate-900/80 border border-slate-800 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setCalcOpen((v) => !v)}
+          className="w-full p-4 flex items-center justify-between text-left"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-2xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center">
+              <Calculator className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold">Kalkulator kalorija (TDEE)</h2>
+              <p className="text-xs text-slate-400">Izračunaj preporučene kalorije i makroe</p>
+            </div>
+          </div>
+          <span className="text-xs font-semibold text-cyan-400">
+            {calcOpen ? 'Sakrij' : 'Otvori'}
+          </span>
+        </button>
+
+        {calcOpen && (
+          <div className="px-4 pb-4 space-y-3.5 border-t border-slate-800/80 pt-3.5">
+            <div className="grid grid-cols-2 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+              <button
+                type="button"
+                onClick={() => setGender('male')}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                  gender === 'male' ? 'bg-slate-800 text-white' : 'text-slate-400'
+                }`}
+              >
+                Muško
+              </button>
+              <button
+                type="button"
+                onClick={() => setGender('female')}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                  gender === 'female' ? 'bg-slate-800 text-white' : 'text-slate-400'
+                }`}
+              >
+                Žensko
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="space-y-1">
+                <label className="text-[11px] text-slate-400 pl-1">Godine</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={age}
+                  onChange={(e) => setAge(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] text-slate-400 pl-1">Visina (cm)</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={heightCm}
+                  onChange={(e) => setHeightCm(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] text-slate-400 pl-1">Težina (kg)</label>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  value={currentWeight}
+                  onChange={(e) => setCurrentWeight(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400 pl-1">Nivo aktivnosti</label>
+              <select
+                value={activityLevel}
+                onChange={(e) => setActivityLevel(e.target.value as ActivityLevel)}
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100"
+              >
+                {(Object.keys(ACTIVITY_LABELS) as ActivityLevel[]).map((lvl) => (
+                  <option key={lvl} value={lvl}>
+                    {ACTIVITY_LABELS[lvl]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400 pl-1">Cilj</label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: 'Mršavljenje', delta: -400 },
+                  { label: 'Održavanje', delta: 0 },
+                  { label: 'Masa', delta: 250 },
+                ].map((g) => (
+                  <button
+                    key={g.label}
+                    type="button"
+                    onClick={() => setGoalDelta(g.delta)}
+                    className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                      goalDelta === g.delta
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-slate-950 border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Result preview */}
+            <div className="rounded-2xl bg-slate-950 border border-slate-800 p-3 space-y-2">
+              <div className="flex justify-between text-xs text-slate-400">
+                <span>BMR: {tdeeResult.bmr} kcal</span>
+                <span>Održavanje (TDEE): {tdeeResult.tdee} kcal</span>
+              </div>
+              <div className="grid grid-cols-4 gap-2 text-center pt-1">
+                <div>
+                  <p className="text-[10px] text-slate-500">Cilj kcal</p>
+                  <p className="text-sm font-bold text-emerald-400">{tdeeResult.targetCalories}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500">Proteini</p>
+                  <p className="text-sm font-bold text-sky-400">{tdeeResult.protein}g</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500">UH</p>
+                  <p className="text-sm font-bold text-amber-400">{tdeeResult.carbs}g</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-500">Masti</p>
+                  <p className="text-sm font-bold text-rose-400">{tdeeResult.fat}g</p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={applyTdee}
+              className="w-full py-2.5 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition"
+            >
+              Popuni moje ciljeve ovim vrednostima
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* Manual Goals Form */}
+      <form
+        onSubmit={handleSave}
+        className="rounded-3xl bg-slate-900/80 border border-slate-800 p-4 space-y-4"
+      >
+        <h2 className="text-sm font-semibold">Moji dnevni ciljevi</h2>
+
+        {error && (
+          <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300">
+            {error}
+          </div>
+        )}
+        {savedBanner && (
+          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs text-emerald-300 flex items-center gap-1.5">
+            <Check className="w-4 h-4" /> Ciljevi su uspešno sačuvani!
+          </div>
+        )}
+
+        <div className="space-y-1">
+          <label className="text-xs text-slate-400 pl-1">Ime</label>
+          <input
+            type="text"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs text-emerald-400 pl-1">Dnevne kalorije (kcal)</label>
+            <input
+              type="number"
+              inputMode="numeric"
+              min="800"
+              value={kcalGoal}
+              onChange={(e) => setKcalGoal(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-cyan-400 pl-1">Cilj za vodu (ml)</label>
+            <input
+              type="number"
+              inputMode="numeric"
+              step="100"
+              min="500"
+              value={waterGoal}
+              onChange={(e) => setWaterGoal(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-cyan-500"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="space-y-1">
+            <label className="text-xs text-sky-400 pl-1">Proteini (g)</label>
+            <input
+              type="number"
+              inputMode="numeric"
+              value={proteinGoal}
+              onChange={(e) => setProteinGoal(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-sky-500"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-amber-400 pl-1">UH (g)</label>
+            <input
+              type="number"
+              inputMode="numeric"
+              value={carbsGoal}
+              onChange={(e) => setCarbsGoal(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-rose-400 pl-1">Masti (g)</label>
+            <input
+              type="number"
+              inputMode="numeric"
+              value={fatGoal}
+              onChange={(e) => setFatGoal(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-rose-500"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-xs text-slate-400 pl-1">Ciljna telesna težina (kg, opciono)</label>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="0.1"
+            value={targetWeight}
+            onChange={(e) => setTargetWeight(e.target.value)}
+            placeholder="npr. 78.0"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition flex items-center justify-center gap-2 disabled:opacity-60"
+        >
+          {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+          Sačuvaj ciljeve
+        </button>
+      </form>
+
+      {/* iPhone Install Guide */}
+      <section className="rounded-3xl bg-slate-900/60 border border-slate-800/80 p-4 space-y-2">
+        <div className="flex items-center gap-2 text-slate-200 font-semibold text-xs">
+          <Smartphone className="w-4 h-4 text-emerald-400" />
+          Instalacija na iPhone Home Screen
+        </div>
+        <ol className="text-xs text-slate-400 space-y-1 list-decimal list-inside leading-relaxed">
+          <li>Otvori aplikaciju u <strong>Safari</strong> pregledaču na iPhone-u.</li>
+          <li>Dodirni ikonicu za deljenje (<strong>Share</strong> — kvadrat sa strelicom nagore).</li>
+          <li>Izaberi <strong>Add to Home Screen</strong> i potvrdi <strong>Add</strong>.</li>
+        </ol>
+      </section>
+    </div>
+  );
+}

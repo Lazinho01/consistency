@@ -7,6 +7,8 @@ import { AuthScreen } from './components/AuthScreen';
 import { BottomNav, type AppTab } from './components/BottomNav';
 import { TodayPage } from './pages/TodayPage';
 import { FoodPage } from './pages/FoodPage';
+import { ProgressPage } from './pages/ProgressPage';
+import { ProfilePage } from './pages/ProfilePage';
 
 function AppShell() {
   const { user, loading } = useAuth();
@@ -32,15 +34,10 @@ function AppShell() {
   return (
     <div className="min-h-dvh bg-slate-950 text-slate-100 safe-top pb-24">
       <main className="max-w-lg mx-auto px-4 pt-4">
-        {activeTab === 'today' ? (
-          <TodayPage />
-        ) : activeTab === 'food' ? (
-          <FoodPage />
-        ) : (
-          <div className="rounded-3xl bg-slate-900/70 border border-slate-800 p-6 text-center text-slate-400 text-sm">
-            Aktivna kartica: <strong className="text-emerald-400">{activeTab}</strong>
-          </div>
-        )}
+        {activeTab === 'today' && <TodayPage />}
+        {activeTab === 'food' && <FoodPage />}
+        {activeTab === 'progress' && <ProgressPage />}
+        {activeTab === 'profile' && <ProfilePage />}
       </main>
       <BottomNav activeTab={activeTab} onChange={setActiveTab} />
     </div>
