@@ -48,7 +48,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          react: ['react', 'react-dom'],
           supabase: ['@supabase/supabase-js'],
           charts: ['recharts'],
           scanner: ['html5-qrcode'],
