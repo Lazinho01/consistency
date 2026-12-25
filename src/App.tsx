@@ -6,6 +6,7 @@ import { SetupRequired } from './components/SetupRequired';
 import { AuthScreen } from './components/AuthScreen';
 import { BottomNav, type AppTab } from './components/BottomNav';
 import { TodayPage } from './pages/TodayPage';
+import { FoodPage } from './pages/FoodPage';
 
 function AppShell() {
   const { user, loading } = useAuth();
@@ -33,6 +34,8 @@ function AppShell() {
       <main className="max-w-lg mx-auto px-4 pt-4">
         {activeTab === 'today' ? (
           <TodayPage />
+        ) : activeTab === 'food' ? (
+          <FoodPage />
         ) : (
           <div className="rounded-3xl bg-slate-900/70 border border-slate-800 p-6 text-center text-slate-400 text-sm">
             Aktivna kartica: <strong className="text-emerald-400">{activeTab}</strong>
