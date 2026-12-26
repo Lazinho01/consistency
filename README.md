@@ -6,7 +6,7 @@ A mobile-first Progressive Web App (PWA) built for iPhone (no App Store fee) to 
 
 - **Frontend:** React 18 + TypeScript + Vite + Tailwind CSS v4 + `vite-plugin-pwa`
 - **Database & Auth:** [Supabase](https://supabase.com/) (PostgreSQL + Row Level Security + Email/Password & Google Auth)
-- **Barcode Scanning:** `html5-qrcode` + free [Open Food Facts API](https://world.openfoodfacts.org/)
+- **Barcode Scanning:** Native `getUserMedia` + `@zxing/library` (+ photo capture fallback) + free [Open Food Facts API](https://world.openfoodfacts.org/)
 - **Charts:** Recharts
 - **Hosting:** [Vercel](https://vercel.com/) (free Hobby tier with automatic HTTPS & GitHub deploys)
 

@@ -50,7 +50,7 @@ export default defineConfig({
         manualChunks: {
           supabase: ['@supabase/supabase-js'],
           charts: ['recharts'],
-          scanner: ['html5-qrcode'],
+          scanner: ['@zxing/library'],
         },
       },
     },
