@@ -4,6 +4,19 @@ export type IngredientUnit = 'g' | 'ml';
 export type IngredientSource = 'manual' | 'openfoodfacts' | 'seed';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
+export const INGREDIENT_CATEGORIES = [
+  'Voće',
+  'Povrće',
+  'Meso i riba',
+  'Delikates',
+  'Mlečno i jaja',
+  'Žitarice i pekara',
+  'Orašasti i masti',
+  'Ostalo',
+] as const;
+
+export type IngredientCategory = (typeof INGREDIENT_CATEGORIES)[number];
+
 export interface Profile {
   id: string;
   full_name: string | null;
@@ -17,6 +30,7 @@ export interface Profile {
   birth_year: number | null;
   gender: Gender | null;
   activity_level: ActivityLevel;
+  share_weight?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -26,6 +40,7 @@ export interface Ingredient {
   created_by: string | null;
   name: string;
   brand: string | null;
+  category?: string | null;
   barcode: string | null;
   kcal_per_100g: number;
   protein_per_100g: number;
@@ -89,6 +104,21 @@ export interface WeightLog {
   logged_date: string;
   weight_kg: number;
   note: string | null;
+  created_at: string;
+}
+
+export interface PartnerLink {
+  id: string;
+  user_a: string;
+  user_b: string;
+  created_at: string;
+}
+
+export interface PartnerInvite {
+  id: string;
+  code: string;
+  created_by: string;
+  expires_at: string;
   created_at: string;
 }
 
