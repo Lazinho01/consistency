@@ -1,6 +1,6 @@
-import { Flame, TrendingUp, User, UtensilsCrossed } from 'lucide-react';
+import { Flame, HeartHandshake, TrendingUp, User, UtensilsCrossed } from 'lucide-react';
 
-export type AppTab = 'today' | 'food' | 'progress' | 'profile';
+export type AppTab = 'today' | 'food' | 'partner' | 'progress' | 'profile';
 
 interface BottomNavProps {
   activeTab: AppTab;
@@ -10,6 +10,7 @@ interface BottomNavProps {
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof Flame }[] = [
   { id: 'today', label: 'Danas', icon: Flame },
   { id: 'food', label: 'Hrana', icon: UtensilsCrossed },
+  { id: 'partner', label: 'Partner', icon: HeartHandshake },
   { id: 'progress', label: 'Napredak', icon: TrendingUp },
   { id: 'profile', label: 'Profil', icon: User },
 ];
@@ -17,7 +18,7 @@ const NAV_ITEMS: { id: AppTab; label: string; icon: typeof Flame }[] = [
 export function BottomNav({ activeTab, onChange }: BottomNavProps) {
   return (
     <nav className="fixed bottom-0 inset-x-0 z-40 bg-slate-950/90 backdrop-blur-xl border-t border-slate-800/80 safe-bottom">
-      <div className="max-w-lg mx-auto grid grid-cols-4 h-16 px-2">
+      <div className="max-w-lg mx-auto grid grid-cols-5 h-16 px-1">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const isActive = activeTab === id;
           return (
@@ -36,7 +37,7 @@ export function BottomNav({ activeTab, onChange }: BottomNavProps) {
               >
                 <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.9} />
               </div>
-              <span className="text-[11px] font-medium leading-none">{label}</span>
+              <span className="text-[10px] font-medium leading-none">{label}</span>
             </button>
           );
         })}

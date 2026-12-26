@@ -7,6 +7,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { BottomNav, type AppTab } from './components/BottomNav';
 import { TodayPage } from './pages/TodayPage';
 import { FoodPage } from './pages/FoodPage';
+import { PartnerPage } from './pages/PartnerPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { ProfilePage } from './pages/ProfilePage';
 
@@ -36,6 +37,7 @@ function AppShell() {
       <main className="max-w-lg mx-auto px-4 pt-4">
         {activeTab === 'today' && <TodayPage />}
         {activeTab === 'food' && <FoodPage />}
+        {activeTab === 'partner' && <PartnerPage />}
         {activeTab === 'progress' && <ProgressPage />}
         {activeTab === 'profile' && <ProfilePage />}
       </main>
