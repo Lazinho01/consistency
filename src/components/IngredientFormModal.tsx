@@ -2,7 +2,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import type { Ingredient, IngredientSource, IngredientUnit, OpenFoodFactsProduct } from '../types/database';
+import {
+  INGREDIENT_CATEGORIES,
+  type Ingredient,
+  type IngredientSource,
+  type IngredientUnit,
+  type OpenFoodFactsProduct,
+} from '../types/database';
 
 interface IngredientFormModalProps {
   open: boolean;
@@ -26,6 +32,7 @@ export function IngredientFormModal({
   const { user } = useAuth();
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
+  const [category, setCategory] = useState<string>('Ostalo');
   const [barcode, setBarcode] = useState('');
   const [unit, setUnit] = useState<IngredientUnit>('g');
   const [kcal, setKcal] = useState('');
@@ -42,6 +49,7 @@ export function IngredientFormModal({
     if (editing) {
       setName(editing.name);
       setBrand(editing.brand ?? '');
+      setCategory(editing.category ?? 'Ostalo');
       setBarcode(editing.barcode ?? '');
       setUnit(editing.unit);
       setKcal(String(editing.kcal_per_100g));
@@ -51,6 +59,7 @@ export function IngredientFormModal({
     } else if (prefillOff) {
       setName(prefillOff.name);
       setBrand(prefillOff.brand ?? '');
+      setCategory('Ostalo');
       setBarcode(prefillOff.barcode);
       setUnit(prefillOff.unit);
       setKcal(String(prefillOff.kcal_per_100g));
@@ -60,6 +69,7 @@ export function IngredientFormModal({
     } else {
       setName('');
       setBrand('');
+      setCategory('Ostalo');
       setBarcode(prefillBarcode ?? '');
       setUnit('g');
       setKcal('');
@@ -105,6 +115,7 @@ export function IngredientFormModal({
           .update({
             name: name.trim(),
             brand: brand.trim() || null,
+            category,
             barcode: cleanBarcode,
             unit,
             kcal_per_100g: parsedKcal,
@@ -125,6 +136,7 @@ export function IngredientFormModal({
             created_by: user.id,
             name: name.trim(),
             brand: brand.trim() || null,
+            category,
             barcode: cleanBarcode,
             unit,
             kcal_per_100g: parsedKcal,
@@ -236,16 +248,32 @@ export function IngredientFormModal({
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs text-slate-400 pl-1">Barkod (opciono)</label>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={barcode}
-              onChange={(e) => setBarcode(e.target.value)}
-              placeholder="EAN / UPC barkod"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs text-slate-400 pl-1">Kategorija</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+              >
+                {INGREDIENT_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-slate-400 pl-1">Barkod (opciono)</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={barcode}
+                onChange={(e) => setBarcode(e.target.value)}
+                placeholder="EAN / UPC"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
           </div>
 
           <div className="pt-1">

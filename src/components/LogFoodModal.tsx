@@ -22,11 +22,12 @@ import {
 import { lookupBarcodeOpenFoodFacts } from '../lib/openFoodFacts';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
 import { IngredientFormModal } from './IngredientFormModal';
-import type {
-  Ingredient,
-  MealType,
-  OpenFoodFactsProduct,
-  RecipeWithIngredients,
+import {
+  INGREDIENT_CATEGORIES,
+  type Ingredient,
+  type MealType,
+  type OpenFoodFactsProduct,
+  type RecipeWithIngredients,
 } from '../types/database';
 
 interface LogFoodModalProps {
@@ -48,6 +49,7 @@ export function LogFoodModal({
   const [tab, setTab] = useState<'ingredients' | 'recipes'>('ingredients');
   const [mealType, setMealType] = useState<MealType>(initialMealType);
   const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('Sve');
   const [loading, setLoading] = useState(false);
 
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -75,6 +77,7 @@ export function LogFoodModal({
     setSelectedIngredient(null);
     setSelectedRecipe(null);
     setQuery('');
+    setSelectedCategory('Sve');
     setBarcodeMsg(null);
 
     const loadData = async () => {
@@ -101,14 +104,19 @@ export function LogFoodModal({
 
   const filteredIngredients = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return ingredients;
-    return ingredients.filter(
-      (i) =>
+    return ingredients.filter((i) => {
+      const catMatch =
+        selectedCategory === 'Sve' || (i.category || 'Ostalo') === selectedCategory;
+      if (!catMatch) return false;
+      if (!q) return true;
+      return (
         i.name.toLowerCase().includes(q) ||
         (i.brand && i.brand.toLowerCase().includes(q)) ||
+        (i.category && i.category.toLowerCase().includes(q)) ||
         (i.barcode && i.barcode.includes(q))
-    );
-  }, [ingredients, query]);
+      );
+    });
+  }, [ingredients, query, selectedCategory]);
 
   const filteredRecipes = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -425,6 +433,23 @@ export function LogFoodModal({
               </div>
             ) : tab === 'ingredients' ? (
               <div className="space-y-2">
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  {['Sve', ...INGREDIENT_CATEGORIES].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-medium whitespace-nowrap shrink-0 transition ${
+                        selectedCategory === cat
+                          ? 'bg-emerald-500 text-slate-950 font-semibold'
+                          : 'bg-slate-950 border border-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setNewIngredientModal({ open: true })}

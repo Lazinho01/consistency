@@ -17,16 +17,18 @@ import { lookupBarcodeOpenFoodFacts } from '../lib/openFoodFacts';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { IngredientFormModal } from '../components/IngredientFormModal';
 import { RecipeFormModal } from '../components/RecipeFormModal';
-import type {
-  Ingredient,
-  OpenFoodFactsProduct,
-  RecipeWithIngredients,
+import {
+  INGREDIENT_CATEGORIES,
+  type Ingredient,
+  type OpenFoodFactsProduct,
+  type RecipeWithIngredients,
 } from '../types/database';
 
 export function FoodPage() {
   const { user } = useAuth();
   const [subTab, setSubTab] = useState<'ingredients' | 'recipes'>('ingredients');
   const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('Sve');
   const [loading, setLoading] = useState(true);
 
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
@@ -76,14 +78,19 @@ export function FoodPage() {
 
   const filteredIngredients = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return ingredients;
-    return ingredients.filter(
-      (i) =>
+    return ingredients.filter((i) => {
+      const catMatch =
+        selectedCategory === 'Sve' || (i.category || 'Ostalo') === selectedCategory;
+      if (!catMatch) return false;
+      if (!q) return true;
+      return (
         i.name.toLowerCase().includes(q) ||
         (i.brand && i.brand.toLowerCase().includes(q)) ||
+        (i.category && i.category.toLowerCase().includes(q)) ||
         (i.barcode && i.barcode.includes(q))
-    );
-  }, [ingredients, query]);
+      );
+    });
+  }, [ingredients, query, selectedCategory]);
 
   const filteredRecipes = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -218,6 +225,26 @@ export function FoodPage() {
         </button>
       </div>
 
+      {/* Category filter chips (Ingredients tab) */}
+      {subTab === 'ingredients' && (
+        <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+          {['Sve', ...INGREDIENT_CATEGORIES].map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCategory(cat)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition ${
+                selectedCategory === cat
+                  ? 'bg-emerald-500 text-slate-950 font-semibold'
+                  : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      )}
+
       {barcodeLoading && (
         <div className="rounded-2xl bg-slate-900 border border-slate-800 p-3.5 flex items-center justify-center gap-2 text-xs text-slate-300">
           <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
@@ -265,6 +292,11 @@ export function FoodPage() {
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-1.5">
                       <p className="font-semibold text-sm text-slate-100 truncate">{ing.name}</p>
+                      {ing.category && ing.category !== 'Ostalo' && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-[10px] text-emerald-400 shrink-0">
+                          {ing.category}
+                        </span>
+                      )}
                       {ing.barcode && (
                         <span className="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] text-slate-400 shrink-0">
                           barkod
