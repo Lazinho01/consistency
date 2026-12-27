@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Clock, Dumbbell, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Dumbbell, MapPin, Trash2 } from 'lucide-react';
 import type { GymCheckin } from '../types/database';
 
 interface GymMonthlyCardProps {
@@ -183,11 +183,19 @@ export function GymMonthlyCard({
             const { dateLabel, timeLabel } = formatCheckinDateTime(c.checked_in_at);
             return (
               <li key={c.id} className="py-2 flex items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Clock className={`w-3.5 h-3.5 shrink-0 ${countColor}`} />
-                  <span className="text-slate-200 font-medium capitalize">{dateLabel}</span>
-                  <span className="text-slate-500">·</span>
-                  <span className={`font-semibold ${countColor}`}>ulazak u {timeLabel}</span>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Clock className={`w-3.5 h-3.5 shrink-0 ${countColor}`} />
+                    <span className="text-slate-200 font-medium capitalize">{dateLabel}</span>
+                    <span className="text-slate-500">·</span>
+                    <span className={`font-semibold ${countColor}`}>ulazak u {timeLabel}</span>
+                  </div>
+                  {c.gym_name && (
+                    <p className="text-[11px] text-slate-400 flex items-center gap-1 pl-5 truncate">
+                      <MapPin className="w-3 h-3 text-slate-500 shrink-0" />
+                      <span className="truncate">{c.gym_name}</span>
+                    </p>
+                  )}
                 </div>
                 {onDelete && (
                   <button

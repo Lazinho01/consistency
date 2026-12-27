@@ -654,6 +654,9 @@ export function PartnerPage() {
               <p className="text-[10px] text-slate-500 truncate">
                 {myLastCheckin ? `${myLastCheckin.dateLabel} · ${myLastCheckin.timeLabel}` : 'Nema ulazaka'}
               </p>
+              {myCheckins[0]?.gym_name && (
+                <p className="text-[10px] text-emerald-400/80 truncate">{myCheckins[0].gym_name}</p>
+              )}
             </div>
             <div className="rounded-2xl bg-slate-950 border border-slate-800 p-2.5 text-center space-y-0.5">
               <p className="text-[11px] text-slate-400">{pName}</p>
@@ -665,6 +668,11 @@ export function PartnerPage() {
                   ? `${partnerLastCheckin.dateLabel} · ${partnerLastCheckin.timeLabel}`
                   : 'Nema ulazaka'}
               </p>
+              {partnerCheckins[0]?.gym_name && (
+                <p className="text-[10px] text-violet-300/80 truncate">
+                  {partnerCheckins[0].gym_name}
+                </p>
+              )}
             </div>
           </div>
         </div>

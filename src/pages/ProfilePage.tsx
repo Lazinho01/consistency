@@ -485,23 +485,27 @@ export function ProfilePage() {
             <ol className="text-xs text-slate-400 space-y-1.5 list-decimal list-inside leading-relaxed bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3">
               <li>
                 Otvori iPhone aplikaciju <strong>Shortcuts (Prečice)</strong> → donja kartica{' '}
-                <strong>Automation</strong> → klikni <strong>+</strong>.
+                <strong>Automation</strong> → <strong>+</strong> → <strong>Arrive (Dolazak)</strong>.
               </li>
               <li>
-                Izaberi <strong>Arrive (Dolazak)</strong> → <strong>Location</strong> → unesi adresu
-                svog Non Stop Fitness kluba → izaberi <strong>Run Immediately</strong> → <strong>Next</strong>.
+                Izaberi adresu teretane → <strong>Run Immediately</strong> → <strong>Next</strong> →{' '}
+                <strong>New Blank Automation</strong>.
               </li>
               <li>
-                Izaberi <strong>New Blank Automation</strong> → dodaj akciju{' '}
-                <strong>Get Contents of URL</strong>.
+                Dodaj prvu akciju: <strong>Get Current Location</strong>.
               </li>
               <li>
-                Nalepi kopirani link u polje <strong>URL</strong> i klikni <strong>Done</strong>.
+                Dodaj drugu akciju: <strong>Get Contents of URL</strong>, nalepi kopirani link,
+                otvori strelicu <strong>&gt;</strong>, postavi <strong>Method: POST</strong> i u{' '}
+                <strong>Request Body (JSON)</strong> dodaj dva polja: <code>lat</code> (izaberi{' '}
+                <em>Current Location → Latitude</em>) i <code>lon</code> (izaberi{' '}
+                <em>Current Location → Longitude</em>) → <strong>Done</strong>.
               </li>
             </ol>
             <p className="text-[11px] text-slate-500 px-1">
-              Zaštita od duplikata: ako se okidač aktivira više puta u roku od 3 sata, beleži se samo
-              jedan trening.
+              Aplikacija sama prepoznaje tačan <strong>Non Stop Fitness</strong> klub po GPS lokaciji
+              (npr. Banovo Brdo, Novi Beograd, Autokomanda...), a ako ideš u više klubova samo
+              ponovi korake za drugu adresu sa istim linkom.
             </p>
           </div>
         ) : (
