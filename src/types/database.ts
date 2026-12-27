@@ -31,6 +31,7 @@ export interface Profile {
   gender: Gender | null;
   activity_level: ActivityLevel;
   share_weight?: boolean;
+  checkin_token?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -104,6 +105,14 @@ export interface WeightLog {
   logged_date: string;
   weight_kg: number;
   note: string | null;
+  created_at: string;
+}
+
+export interface GymCheckin {
+  id: string;
+  user_id: string;
+  checked_in_at: string;
+  source: 'shortcut' | 'manual';
   created_at: string;
 }
 
