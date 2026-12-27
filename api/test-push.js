@@ -1,4 +1,7 @@
-import webpush from 'web-push';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push');
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {

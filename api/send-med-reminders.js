@@ -1,4 +1,7 @@
-import webpush from 'web-push';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push');
 
 const TIMING_LABELS = {
   before_meal: 'Pre jela',
