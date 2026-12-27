@@ -3,6 +3,7 @@ export type Gender = 'male' | 'female';
 export type IngredientUnit = 'g' | 'ml';
 export type IngredientSource = 'manual' | 'openfoodfacts' | 'seed';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export type IntakeTiming = 'before_meal' | 'with_meal' | 'after_meal' | 'anytime';
 
 export const INGREDIENT_CATEGORIES = [
   'Voće',
@@ -31,6 +32,8 @@ export interface Profile {
   gender: Gender | null;
   activity_level: ActivityLevel;
   share_weight?: boolean;
+  share_medications?: boolean;
+  timezone?: string;
   checkin_token?: string | null;
   created_at: string;
   updated_at: string;
@@ -115,6 +118,32 @@ export interface GymCheckin {
   gym_name?: string | null;
   source: 'shortcut' | 'manual';
   created_at: string;
+}
+
+export interface Medication {
+  id: string;
+  user_id: string;
+  name: string;
+  dosage: string | null;
+  intake_timing: IntakeTiming;
+  times: string[];
+  days_of_week: number[]; // 1=Mon..7=Sun
+  start_date: string;
+  end_date: string | null;
+  stock_count: number | null;
+  low_stock_threshold: number;
+  notes: string | null;
+  active: boolean;
+  created_at: string;
+}
+
+export interface MedicationLog {
+  id: string;
+  user_id: string;
+  medication_id: string;
+  logged_date: string;
+  scheduled_time: string;
+  taken_at: string;
 }
 
 export interface PartnerLink {
