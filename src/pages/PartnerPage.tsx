@@ -11,6 +11,7 @@ import {
   HeartHandshake,
   KeyRound,
   Loader2,
+  Pill,
   RefreshCw,
   Scale,
   Unlink,
@@ -36,9 +37,12 @@ import {
   shiftDateISO,
 } from '../lib/nutrition';
 import { GymMonthlyCard, formatCheckinDateTime } from '../components/GymMonthlyCard';
+import { buildScheduledDosesForDate, INTAKE_TIMING_LABELS } from '../lib/medications';
 import type {
   FoodLog,
   GymCheckin,
+  Medication,
+  MedicationLog,
   PartnerInvite,
   PartnerLink,
   Profile,
@@ -77,11 +81,14 @@ export function PartnerPage() {
   const [partnerWeights, setPartnerWeights] = useState<WeightLog[]>([]);
   const [myCheckins, setMyCheckins] = useState<GymCheckin[]>([]);
   const [partnerCheckins, setPartnerCheckins] = useState<GymCheckin[]>([]);
+  const [partnerMeds, setPartnerMeds] = useState<Medication[]>([]);
+  const [partnerMedLogs, setPartnerMedLogs] = useState<MedicationLog[]>([]);
   const [gymMonth, setGymMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), monthIndex: now.getMonth() };
   });
   const [togglingWeight, setTogglingWeight] = useState(false);
+  const [togglingMeds, setTogglingMeds] = useState(false);
 
   const loadPartnerState = useCallback(
     async (silent = false) => {
@@ -125,50 +132,71 @@ export function PartnerPage() {
         setPartnerId(otherId);
 
         const weightStart = shiftDateISO(getTodayISO(), -29);
-        const [pProfRes, myFoodRes, myWaterRes, pFoodRes, pWaterRes, pWeightRes, myGymRes, pGymRes] =
-          await Promise.all([
-            supabase.from('profiles').select('*').eq('id', otherId).maybeSingle(),
-            supabase
-              .from('food_logs')
-              .select('*')
-              .eq('user_id', user.id)
-              .eq('logged_date', dateISO),
-            supabase
-              .from('water_logs')
-              .select('*')
-              .eq('user_id', user.id)
-              .eq('logged_date', dateISO),
-            supabase
-              .from('food_logs')
-              .select('*')
-              .eq('user_id', otherId)
-              .eq('logged_date', dateISO)
-              .order('created_at', { ascending: true }),
-            supabase
-              .from('water_logs')
-              .select('*')
-              .eq('user_id', otherId)
-              .eq('logged_date', dateISO)
-              .order('created_at', { ascending: true }),
-            supabase
-              .from('weight_logs')
-              .select('*')
-              .eq('user_id', otherId)
-              .gte('logged_date', weightStart)
-              .order('logged_date', { ascending: true }),
-            supabase
-              .from('gym_checkins')
-              .select('*')
-              .eq('user_id', user.id)
-              .order('checked_in_at', { ascending: false })
-              .limit(150),
-            supabase
-              .from('gym_checkins')
-              .select('*')
-              .eq('user_id', otherId)
-              .order('checked_in_at', { ascending: false })
-              .limit(150),
-          ]);
+        const [
+          pProfRes,
+          myFoodRes,
+          myWaterRes,
+          pFoodRes,
+          pWaterRes,
+          pWeightRes,
+          myGymRes,
+          pGymRes,
+          pMedRes,
+          pMedLogRes,
+        ] = await Promise.all([
+          supabase.from('profiles').select('*').eq('id', otherId).maybeSingle(),
+          supabase
+            .from('food_logs')
+            .select('*')
+            .eq('user_id', user.id)
+            .eq('logged_date', dateISO),
+          supabase
+            .from('water_logs')
+            .select('*')
+            .eq('user_id', user.id)
+            .eq('logged_date', dateISO),
+          supabase
+            .from('food_logs')
+            .select('*')
+            .eq('user_id', otherId)
+            .eq('logged_date', dateISO)
+            .order('created_at', { ascending: true }),
+          supabase
+            .from('water_logs')
+            .select('*')
+            .eq('user_id', otherId)
+            .eq('logged_date', dateISO)
+            .order('created_at', { ascending: true }),
+          supabase
+            .from('weight_logs')
+            .select('*')
+            .eq('user_id', otherId)
+            .gte('logged_date', weightStart)
+            .order('logged_date', { ascending: true }),
+          supabase
+            .from('gym_checkins')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('checked_in_at', { ascending: false })
+            .limit(150),
+          supabase
+            .from('gym_checkins')
+            .select('*')
+            .eq('user_id', otherId)
+            .order('checked_in_at', { ascending: false })
+            .limit(150),
+          supabase
+            .from('medications')
+            .select('*')
+            .eq('user_id', otherId)
+            .eq('active', true)
+            .order('created_at', { ascending: true }),
+          supabase
+            .from('medication_logs')
+            .select('*')
+            .eq('user_id', otherId)
+            .eq('logged_date', dateISO),
+        ]);
 
         if (pProfRes.data) setPartnerProfile(pProfRes.data as Profile);
         if (myFoodRes.data) setMyFood(myFoodRes.data as FoodLog[]);
@@ -179,6 +207,10 @@ export function PartnerPage() {
         else setPartnerWeights([]);
         if (myGymRes.data) setMyCheckins(myGymRes.data as GymCheckin[]);
         if (pGymRes.data) setPartnerCheckins(pGymRes.data as GymCheckin[]);
+        if (pMedRes.data) setPartnerMeds(pMedRes.data as Medication[]);
+        else setPartnerMeds([]);
+        if (pMedLogRes.data) setPartnerMedLogs(pMedLogRes.data as MedicationLog[]);
+        else setPartnerMedLogs([]);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Greška pri učitavanju partnera.');
       } finally {
@@ -278,6 +310,23 @@ export function PartnerPage() {
     }
   };
 
+  const handleToggleShareMeds = async () => {
+    if (!user || !profile) return;
+    setTogglingMeds(true);
+    try {
+      const nextVal = !(profile.share_medications ?? true);
+      const { error: updErr } = await supabase
+        .from('profiles')
+        .update({ share_medications: nextVal })
+        .eq('id', user.id);
+      if (!updErr) {
+        await refreshProfile();
+      }
+    } finally {
+      setTogglingMeds(false);
+    }
+  };
+
   const copyCode = async () => {
     if (!activeInvite?.code) return;
     try {
@@ -325,6 +374,11 @@ export function PartnerPage() {
         weight: Number(w.weight_kg),
       })),
     [partnerWeights]
+  );
+
+  const partnerDoses = useMemo(
+    () => buildScheduledDosesForDate(partnerMeds, partnerMedLogs, dateISO),
+    [partnerMeds, partnerMedLogs, dateISO]
   );
 
   if (loading) {
@@ -726,6 +780,72 @@ export function PartnerPage() {
         })}
       </section>
 
+      {/* Partner Medications for Selected Date */}
+      <section className="rounded-3xl bg-slate-900/75 border border-slate-800 p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Pill className="w-4 h-4 text-violet-400" />
+            <h2 className="text-sm font-semibold">Lekovi i suplementi — {pName}</h2>
+          </div>
+          {(partnerProfile?.share_medications ?? true) && partnerDoses.length > 0 && (
+            <span className="text-xs font-semibold text-violet-300">
+              {partnerDoses.filter((d) => Boolean(d.log)).length}/{partnerDoses.length} popijeno
+            </span>
+          )}
+        </div>
+
+        {!(partnerProfile?.share_medications ?? true) ? (
+          <p className="text-xs text-slate-500">
+            {pName} trenutno ne deli podatke o lekovima i suplementima.
+          </p>
+        ) : partnerDoses.length === 0 ? (
+          <p className="text-xs text-slate-500">Nema zakazanih lekova za izabrani dan.</p>
+        ) : (
+          <ul className="space-y-2">
+            {partnerDoses.map((d) => {
+              const taken = Boolean(d.log);
+              const takenAt = d.log
+                ? new Date(d.log.taken_at).toLocaleTimeString('sr-Latn-RS', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                  })
+                : null;
+              return (
+                <li
+                  key={d.key}
+                  className="rounded-2xl bg-slate-950/70 border border-slate-800/80 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-slate-100 truncate">
+                      {d.medication.name}
+                      {d.medication.dosage ? ` (${d.medication.dosage})` : ''}
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      {d.scheduledTime}
+                      {d.medication.intake_timing !== 'anytime'
+                        ? ` · ${INTAKE_TIMING_LABELS[d.medication.intake_timing]}`
+                        : ''}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold shrink-0 ${
+                      taken
+                        ? 'bg-emerald-500/15 text-emerald-400'
+                        : d.isLate
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {taken ? `Popijeno ${takenAt}` : d.isLate ? 'Kasni' : 'Čeka'}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       {/* Partner Monthly Gym Calendar */}
       <GymMonthlyCard
         title={`Teretana — ${pName}`}
@@ -818,6 +938,32 @@ export function PartnerPage() {
             <span
               className={`block w-5 h-5 rounded-full bg-white shadow absolute top-1 transition-all ${
                 (profile?.share_weight ?? true) ? 'left-6' : 'left-1'
+              }`}
+            />
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-800/70">
+          <div>
+            <p className="text-xs font-semibold text-slate-200">
+              Deli moje lekove i suplemente sa partnerom
+            </p>
+            <p className="text-[11px] text-slate-500">
+              Partner vidi da li si popio današnje termine i može da te podseti
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={togglingMeds}
+            onClick={() => void handleToggleShareMeds()}
+            className={`w-12 h-7 rounded-full transition relative shrink-0 ${
+              (profile?.share_medications ?? true) ? 'bg-emerald-500' : 'bg-slate-700'
+            }`}
+            aria-label="Prekidač za deljenje lekova i suplemenata"
+          >
+            <span
+              className={`block w-5 h-5 rounded-full bg-white shadow absolute top-1 transition-all ${
+                (profile?.share_medications ?? true) ? 'left-6' : 'left-1'
               }`}
             />
           </button>

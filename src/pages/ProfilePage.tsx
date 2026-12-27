@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  Bell,
+  BellOff,
   Calculator,
   Check,
   Copy,
@@ -7,11 +9,21 @@ import {
   Loader2,
   LogOut,
   RefreshCw,
+  Send,
   Smartphone,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { calculateTDEE } from '../lib/nutrition';
+import {
+  getCurrentPushSubscription,
+  isIOSDevice,
+  isPushSupported,
+  isStandalonePWA,
+  isVapidConfigured,
+  subscribeUserToPush,
+  unsubscribeUserFromPush,
+} from '../lib/push';
 import type { ActivityLevel, Gender } from '../types/database';
 
 const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
@@ -48,6 +60,14 @@ export function ProfilePage() {
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [rotatingToken, setRotatingToken] = useState(false);
 
+  // Push notifications state
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [testPushBusy, setTestPushBusy] = useState(false);
+  const [pushFeedback, setPushFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
+    null
+  );
+
   useEffect(() => {
     if (!profile) return;
     setFullName(profile.full_name ?? '');
@@ -65,6 +85,10 @@ export function ProfilePage() {
     }
     if (profile.activity_level) setActivityLevel(profile.activity_level);
   }, [profile]);
+
+  useEffect(() => {
+    void getCurrentPushSubscription().then((sub) => setPushSubscribed(Boolean(sub)));
+  }, []);
 
   const tdeeResult = calculateTDEE({
     gender,
@@ -162,6 +186,65 @@ export function ProfilePage() {
       }
     } finally {
       setRotatingToken(false);
+    }
+  };
+
+  const handleTogglePush = async () => {
+    if (!user) return;
+    setPushBusy(true);
+    setPushFeedback(null);
+    try {
+      if (pushSubscribed) {
+        await unsubscribeUserFromPush();
+        setPushSubscribed(false);
+        setPushFeedback({ type: 'ok', text: 'Notifikacije su isključene na ovom uređaju.' });
+      } else {
+        await subscribeUserToPush(user.id);
+        setPushSubscribed(true);
+        setPushFeedback({
+          type: 'ok',
+          text: 'Notifikacije su uključene! Klikni „Pošalji test“ da proveriš odmah.',
+        });
+      }
+    } catch (err) {
+      setPushFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Greška pri podešavanju notifikacija.',
+      });
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleSendTestPush = async () => {
+    setTestPushBusy(true);
+    setPushFeedback(null);
+    try {
+      const { data: sessData } = await supabase.auth.getSession();
+      const accessToken = sessData.session?.access_token;
+      if (!accessToken) throw new Error('Nisi prijavljen.');
+
+      const res = await fetch('/api/test-push', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !json?.ok) {
+        throw new Error(json?.error || 'Slanje test notifikacije nije uspelo.');
+      }
+      setPushFeedback({
+        type: 'ok',
+        text: 'Test notifikacija je poslata! Trebalo bi da stigne na telefon za par sekundi.',
+      });
+    } catch (err) {
+      setPushFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Greška pri slanju test notifikacije.',
+      });
+    } finally {
+      setTestPushBusy(false);
     }
   };
 
@@ -445,6 +528,86 @@ export function ProfilePage() {
           Sačuvaj ciljeve
         </button>
       </form>
+
+      {/* Medication Push Notifications Card */}
+      <section className="rounded-3xl bg-slate-900/80 border border-slate-800 p-4 space-y-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-2xl bg-violet-500/15 text-violet-300 flex items-center justify-center shrink-0">
+            <Bell className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold">Podsetnici za lekove (Push notifikacije)</h2>
+            <p className="text-xs text-slate-400">
+              Stižu direktno na zaključani ekran u zakazano vreme
+            </p>
+          </div>
+        </div>
+
+        {pushFeedback && (
+          <div
+            className={`rounded-2xl px-3.5 py-2.5 text-xs border ${
+              pushFeedback.type === 'ok'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+            }`}
+          >
+            {pushFeedback.text}
+          </div>
+        )}
+
+        {isIOSDevice() && !isStandalonePWA() ? (
+          <p className="text-xs text-amber-300 leading-relaxed">
+            Na iPhone-u Push notifikacije rade samo kad otvoriš <strong>Consistency sa Home Screen-a</strong>{' '}
+            (ne direktno iz Safari tab-a). Dodaj aplikaciju na početni ekran pa uključi ovde!
+          </p>
+        ) : !isPushSupported() ? (
+          <p className="text-xs text-slate-400">
+            Ovaj pregledač ne podržava Web Push notifikacije.
+          </p>
+        ) : !isVapidConfigured ? (
+          <p className="text-xs text-amber-300">
+            Push ključevi (<code>VITE_VAPID_PUBLIC_KEY</code>) još nisu podešeni na serveru.
+          </p>
+        ) : (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={pushBusy}
+              onClick={() => void handleTogglePush()}
+              className={`flex-1 py-2.5 px-3 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition disabled:opacity-60 ${
+                pushSubscribed
+                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                  : 'bg-violet-500 hover:bg-violet-400 text-slate-950'
+              }`}
+            >
+              {pushBusy ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : pushSubscribed ? (
+                <BellOff className="w-4 h-4" />
+              ) : (
+                <Bell className="w-4 h-4" />
+              )}
+              {pushSubscribed ? 'Isključi notifikacije' : 'Uključi notifikacije na telefonu'}
+            </button>
+
+            {pushSubscribed && (
+              <button
+                type="button"
+                disabled={testPushBusy}
+                onClick={() => void handleSendTestPush()}
+                className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-1.5 shrink-0 transition disabled:opacity-60"
+              >
+                {testPushBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+                Test
+              </button>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* Automatic Gym Check-in via iPhone Location Shortcut */}
       <section className="rounded-3xl bg-slate-900/80 border border-slate-800 p-4 space-y-3">

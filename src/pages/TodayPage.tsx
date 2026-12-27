@@ -12,6 +12,7 @@ import {
   shiftDateISO,
 } from '../lib/nutrition';
 import { WaterWidget } from '../components/WaterWidget';
+import { MedicationsWidget } from '../components/MedicationsWidget';
 import { LogFoodModal } from '../components/LogFoodModal';
 import type { FoodLog, MealType, WaterLog } from '../types/database';
 
@@ -267,6 +268,9 @@ export function TodayPage() {
         onAddWater={handleAddWater}
         onUndoLast={handleUndoWater}
       />
+
+      {/* Medications & Supplements Widget */}
+      <MedicationsWidget dateISO={dateISO} />
 
       {/* Meal groups */}
       <div className="space-y-3">
