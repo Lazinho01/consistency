@@ -14,6 +14,10 @@ export default async function handler(req, res) {
   const bodyToken = typeof req.body?.token === 'string' ? req.body.token : '';
   const token = (queryToken || bodyToken).trim();
 
+  const queryGym = typeof req.query?.gym === 'string' ? req.query.gym : '';
+  const bodyGym = typeof req.body?.gym === 'string' ? req.body.gym : '';
+  const gymName = (queryGym || bodyGym).trim().slice(0, 100) || null;
+
   if (!token || token.length < 16) {
     return res.status(400).json({ ok: false, error: 'Missing or invalid token' });
   }
@@ -26,7 +30,10 @@ export default async function handler(req, res) {
         apikey: supabaseKey,
         Authorization: `Bearer ${supabaseKey}`,
       },
-      body: JSON.stringify({ p_token: token }),
+      body: JSON.stringify({
+        p_token: token,
+        p_gym_name: gymName,
+      }),
     });
 
     const data = await rpcRes.json().catch(() => null);
@@ -47,13 +54,17 @@ export default async function handler(req, res) {
         })
       : '';
 
+    const resolvedGym = data.gym_name || gymName;
+    const placeLabel = resolvedGym ? resolvedGym : 'teretanu';
+
     return res.status(200).json({
       ok: true,
       duplicate: Boolean(data.duplicate),
       checked_in_at: data.checked_in_at,
+      gym_name: resolvedGym || null,
       message: data.duplicate
-        ? `Ulazak je već zabeležen (${formattedTime})`
-        : `Ulazak u teretanu zabeležen (${formattedTime})`,
+        ? `Ulazak u ${placeLabel} je već zabeležen (${formattedTime})`
+        : `Ulazak u ${placeLabel} zabeležen (${formattedTime})`,
     });
   } catch {
     return res.status(500).json({ ok: false, error: 'Internal server error' });

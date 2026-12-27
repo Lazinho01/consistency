@@ -112,6 +112,7 @@ export interface GymCheckin {
   id: string;
   user_id: string;
   checked_in_at: string;
+  gym_name?: string | null;
   source: 'shortcut' | 'manual';
   created_at: string;
 }
