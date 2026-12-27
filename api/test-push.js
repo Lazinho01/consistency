@@ -1,7 +1,4 @@
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-const webpush = require('web-push');
+import { sendNotification, setVapidDetails } from 'web-push';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -23,7 +20,7 @@ export default async function handler(req, res) {
     return res.status(401).json({ ok: false, error: 'Missing user session token' });
   }
 
-  webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
+  setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
 
   try {
     const subsRes = await fetch(
@@ -54,7 +51,7 @@ export default async function handler(req, res) {
     let sent = 0;
     for (const sub of subs) {
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           {
             endpoint: sub.endpoint,
             keys: { p256dh: sub.p256dh, auth: sub.auth },

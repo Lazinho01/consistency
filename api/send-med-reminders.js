@@ -1,7 +1,4 @@
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-const webpush = require('web-push');
+import { sendNotification, setVapidDetails } from 'web-push';
 
 const TIMING_LABELS = {
   before_meal: 'Pre jela',
@@ -35,7 +32,7 @@ export default async function handler(req, res) {
     return res.status(401).json({ ok: false, error: 'Unauthorized' });
   }
 
-  webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
+  setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
 
   const baseUrl = supabaseUrl.replace(/\/$/, '');
 
@@ -81,7 +78,7 @@ export default async function handler(req, res) {
       });
 
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           {
             endpoint: item.endpoint,
             keys: { p256dh: item.p256dh, auth: item.auth },
