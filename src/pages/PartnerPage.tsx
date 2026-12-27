@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   Droplets,
+  Dumbbell,
   Flame,
   HeartHandshake,
   KeyRound,
@@ -34,8 +35,10 @@ import {
   round1,
   shiftDateISO,
 } from '../lib/nutrition';
+import { GymMonthlyCard, formatCheckinDateTime } from '../components/GymMonthlyCard';
 import type {
   FoodLog,
+  GymCheckin,
   PartnerInvite,
   PartnerLink,
   Profile,
@@ -72,6 +75,12 @@ export function PartnerPage() {
   const [partnerFood, setPartnerFood] = useState<FoodLog[]>([]);
   const [partnerWater, setPartnerWater] = useState<WaterLog[]>([]);
   const [partnerWeights, setPartnerWeights] = useState<WeightLog[]>([]);
+  const [myCheckins, setMyCheckins] = useState<GymCheckin[]>([]);
+  const [partnerCheckins, setPartnerCheckins] = useState<GymCheckin[]>([]);
+  const [gymMonth, setGymMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), monthIndex: now.getMonth() };
+  });
   const [togglingWeight, setTogglingWeight] = useState(false);
 
   const loadPartnerState = useCallback(
@@ -116,7 +125,7 @@ export function PartnerPage() {
         setPartnerId(otherId);
 
         const weightStart = shiftDateISO(getTodayISO(), -29);
-        const [pProfRes, myFoodRes, myWaterRes, pFoodRes, pWaterRes, pWeightRes] =
+        const [pProfRes, myFoodRes, myWaterRes, pFoodRes, pWaterRes, pWeightRes, myGymRes, pGymRes] =
           await Promise.all([
             supabase.from('profiles').select('*').eq('id', otherId).maybeSingle(),
             supabase
@@ -147,6 +156,18 @@ export function PartnerPage() {
               .eq('user_id', otherId)
               .gte('logged_date', weightStart)
               .order('logged_date', { ascending: true }),
+            supabase
+              .from('gym_checkins')
+              .select('*')
+              .eq('user_id', user.id)
+              .order('checked_in_at', { ascending: false })
+              .limit(150),
+            supabase
+              .from('gym_checkins')
+              .select('*')
+              .eq('user_id', otherId)
+              .order('checked_in_at', { ascending: false })
+              .limit(150),
           ]);
 
         if (pProfRes.data) setPartnerProfile(pProfRes.data as Profile);
@@ -156,6 +177,8 @@ export function PartnerPage() {
         if (pWaterRes.data) setPartnerWater(pWaterRes.data as WaterLog[]);
         if (pWeightRes.data) setPartnerWeights(pWeightRes.data as WeightLog[]);
         else setPartnerWeights([]);
+        if (myGymRes.data) setMyCheckins(myGymRes.data as GymCheckin[]);
+        if (pGymRes.data) setPartnerCheckins(pGymRes.data as GymCheckin[]);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Greška pri učitavanju partnera.');
       } finally {
@@ -440,6 +463,29 @@ export function PartnerPage() {
   const latestPartnerWeight =
     partnerWeights.length > 0 ? partnerWeights[partnerWeights.length - 1] : null;
 
+  const now = new Date();
+  const curY = now.getFullYear();
+  const curM = now.getMonth();
+  const myMonthlyCount = myCheckins.filter((c) => {
+    const dt = new Date(c.checked_in_at);
+    return dt.getFullYear() === curY && dt.getMonth() === curM;
+  }).length;
+  const partnerMonthlyCount = partnerCheckins.filter((c) => {
+    const dt = new Date(c.checked_in_at);
+    return dt.getFullYear() === curY && dt.getMonth() === curM;
+  }).length;
+  const myLastCheckin = myCheckins[0] ? formatCheckinDateTime(myCheckins[0].checked_in_at) : null;
+  const partnerLastCheckin = partnerCheckins[0]
+    ? formatCheckinDateTime(partnerCheckins[0].checked_in_at)
+    : null;
+
+  const shiftGymMonth = (delta: number) => {
+    setGymMonth((prev) => {
+      const dt = new Date(prev.year, prev.monthIndex + delta, 1);
+      return { year: dt.getFullYear(), monthIndex: dt.getMonth() };
+    });
+  };
+
   return (
     <div className="space-y-4">
       {/* Header + Date Switcher */}
@@ -593,6 +639,35 @@ export function PartnerPage() {
             </p>
           </div>
         </div>
+
+        {/* Monthly Gym Check-ins comparison */}
+        <div className="space-y-2 pt-2 border-t border-slate-800/70">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+            <Dumbbell className="w-3.5 h-3.5" /> Teretana ovog meseca
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="rounded-2xl bg-slate-950 border border-slate-800 p-2.5 text-center space-y-0.5">
+              <p className="text-[11px] text-slate-400">{myName}</p>
+              <p className="text-base font-bold text-emerald-400">
+                {myMonthlyCount} {myMonthlyCount === 1 ? 'trening' : 'treninga'}
+              </p>
+              <p className="text-[10px] text-slate-500 truncate">
+                {myLastCheckin ? `${myLastCheckin.dateLabel} · ${myLastCheckin.timeLabel}` : 'Nema ulazaka'}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-slate-950 border border-slate-800 p-2.5 text-center space-y-0.5">
+              <p className="text-[11px] text-slate-400">{pName}</p>
+              <p className="text-base font-bold text-violet-300">
+                {partnerMonthlyCount} {partnerMonthlyCount === 1 ? 'trening' : 'treninga'}
+              </p>
+              <p className="text-[10px] text-slate-500 truncate">
+                {partnerLastCheckin
+                  ? `${partnerLastCheckin.dateLabel} · ${partnerLastCheckin.timeLabel}`
+                  : 'Nema ulazaka'}
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Partner's Macros & Meals */}
@@ -642,6 +717,17 @@ export function PartnerPage() {
           );
         })}
       </section>
+
+      {/* Partner Monthly Gym Calendar */}
+      <GymMonthlyCard
+        title={`Teretana — ${pName}`}
+        year={gymMonth.year}
+        monthIndex={gymMonth.monthIndex}
+        checkins={partnerCheckins}
+        accent="violet"
+        onPrevMonth={() => shiftGymMonth(-1)}
+        onNextMonth={() => shiftGymMonth(1)}
+      />
 
       {/* Partner Weight Trend */}
       <section className="rounded-3xl bg-slate-900/75 border border-slate-800 p-4 space-y-3">

@@ -15,7 +15,8 @@ import { Loader2, Plus, Scale, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { getTodayISO, round0, round1, shiftDateISO } from '../lib/nutrition';
-import type { FoodLog, WaterLog, WeightLog } from '../types/database';
+import { GymMonthlyCard } from '../components/GymMonthlyCard';
+import type { FoodLog, GymCheckin, WaterLog, WeightLog } from '../types/database';
 
 type RangeDays = 7 | 30 | 90;
 
@@ -32,6 +33,11 @@ export function ProgressPage() {
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [foodLogs, setFoodLogs] = useState<Pick<FoodLog, 'logged_date' | 'kcal'>[]>([]);
   const [waterLogs, setWaterLogs] = useState<Pick<WaterLog, 'logged_date' | 'amount_ml'>[]>([]);
+  const [gymCheckins, setGymCheckins] = useState<GymCheckin[]>([]);
+  const [gymMonth, setGymMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), monthIndex: now.getMonth() };
+  });
 
   // New weight entry
   const [weightDate, setWeightDate] = useState(getTodayISO);
@@ -46,7 +52,7 @@ export function ProgressPage() {
     const startISO = shiftDateISO(getTodayISO(), -(range - 1));
 
     try {
-      const [wRes, fRes, waRes] = await Promise.all([
+      const [wRes, fRes, waRes, gymRes] = await Promise.all([
         supabase
           .from('weight_logs')
           .select('*')
@@ -63,11 +69,18 @@ export function ProgressPage() {
           .select('logged_date, amount_ml')
           .eq('user_id', user.id)
           .gte('logged_date', startISO),
+        supabase
+          .from('gym_checkins')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('checked_in_at', { ascending: false })
+          .limit(200),
       ]);
 
       if (wRes.data) setWeightLogs(wRes.data as WeightLog[]);
       if (fRes.data) setFoodLogs(fRes.data as Pick<FoodLog, 'logged_date' | 'kcal'>[]);
       if (waRes.data) setWaterLogs(waRes.data as Pick<WaterLog, 'logged_date' | 'amount_ml'>[]);
+      if (gymRes.data) setGymCheckins(gymRes.data as GymCheckin[]);
     } finally {
       setLoading(false);
     }
@@ -113,6 +126,21 @@ export function ProgressPage() {
     if (!delErr) {
       setWeightLogs((prev) => prev.filter((w) => w.id !== id));
     }
+  };
+
+  const handleDeleteCheckin = async (id: string) => {
+    if (!window.confirm('Obrisati ovaj ulazak u teretanu?')) return;
+    const { error: delErr } = await supabase.from('gym_checkins').delete().eq('id', id);
+    if (!delErr) {
+      setGymCheckins((prev) => prev.filter((c) => c.id !== id));
+    }
+  };
+
+  const shiftGymMonth = (delta: number) => {
+    setGymMonth((prev) => {
+      const dt = new Date(prev.year, prev.monthIndex + delta, 1);
+      return { year: dt.getFullYear(), monthIndex: dt.getMonth() };
+    });
   };
 
   const startISO = useMemo(() => shiftDateISO(getTodayISO(), -(range - 1)), [range]);
@@ -280,6 +308,17 @@ export function ProgressPage() {
         </div>
       ) : (
         <>
+          {/* Monthly Gym Check-ins Calendar */}
+          <GymMonthlyCard
+            title="Teretana — Dolasci"
+            year={gymMonth.year}
+            monthIndex={gymMonth.monthIndex}
+            checkins={gymCheckins}
+            onPrevMonth={() => shiftGymMonth(-1)}
+            onNextMonth={() => shiftGymMonth(1)}
+            onDelete={(id) => void handleDeleteCheckin(id)}
+          />
+
           {/* Weight Chart */}
           <section className="rounded-3xl bg-slate-900/75 border border-slate-800 p-4 space-y-3">
             <h2 className="text-sm font-semibold">Grafikon telesne težine (kg)</h2>

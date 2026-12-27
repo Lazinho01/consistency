@@ -1,5 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Calculator, Check, Loader2, LogOut, Smartphone } from 'lucide-react';
+import {
+  Calculator,
+  Check,
+  Copy,
+  Dumbbell,
+  Loader2,
+  LogOut,
+  RefreshCw,
+  Smartphone,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { calculateTDEE } from '../lib/nutrition';
@@ -36,6 +45,8 @@ export function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [rotatingToken, setRotatingToken] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
@@ -118,6 +129,40 @@ export function ProfilePage() {
     setCarbsGoal(String(tdeeResult.carbs));
     setFatGoal(String(tdeeResult.fat));
     setCalcOpen(false);
+  };
+
+  const checkinUrl = profile?.checkin_token
+    ? `${window.location.origin}/api/checkin?token=${profile.checkin_token}`
+    : null;
+
+  const handleCopyCheckinUrl = async () => {
+    if (!checkinUrl) return;
+    try {
+      await navigator.clipboard.writeText(checkinUrl);
+      setCopiedWebhook(true);
+      window.setTimeout(() => setCopiedWebhook(false), 2500);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleRotateToken = async () => {
+    if (
+      !window.confirm(
+        'Generisati novi link? Stari link u tvojoj iPhone Prečici će prestati da radi dok ne nalepiš novi.'
+      )
+    ) {
+      return;
+    }
+    setRotatingToken(true);
+    try {
+      const { error: rpcErr } = await supabase.rpc('regenerate_checkin_token');
+      if (!rpcErr) {
+        await refreshProfile();
+      }
+    } finally {
+      setRotatingToken(false);
+    }
   };
 
   return (
@@ -400,6 +445,72 @@ export function ProfilePage() {
           Sačuvaj ciljeve
         </button>
       </form>
+
+      {/* Automatic Gym Check-in via iPhone Location Shortcut */}
+      <section className="rounded-3xl bg-slate-900/80 border border-slate-800 p-4 space-y-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+            <Dumbbell className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold">Automatski ulazak u teretanu (iPhone)</h2>
+            <p className="text-xs text-slate-400">
+              Beleži tačno vreme dolaska čim stigneš na lokaciju teretane
+            </p>
+          </div>
+        </div>
+
+        {checkinUrl ? (
+          <div className="space-y-2.5">
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopyCheckinUrl()}
+                className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-1.5 transition"
+              >
+                {copiedWebhook ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                {copiedWebhook ? 'Link kopiran!' : 'Kopiraj link za iPhone Prečicu'}
+              </button>
+              <button
+                type="button"
+                disabled={rotatingToken}
+                onClick={() => void handleRotateToken()}
+                className="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs flex items-center gap-1 transition"
+                title="Generiši novi tajni link"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${rotatingToken ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+
+            <ol className="text-xs text-slate-400 space-y-1.5 list-decimal list-inside leading-relaxed bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3">
+              <li>
+                Otvori iPhone aplikaciju <strong>Shortcuts (Prečice)</strong> → donja kartica{' '}
+                <strong>Automation</strong> → klikni <strong>+</strong>.
+              </li>
+              <li>
+                Izaberi <strong>Arrive (Dolazak)</strong> → <strong>Location</strong> → unesi adresu
+                svog Non Stop Fitness kluba → izaberi <strong>Run Immediately</strong> → <strong>Next</strong>.
+              </li>
+              <li>
+                Izaberi <strong>New Blank Automation</strong> → dodaj akciju{' '}
+                <strong>Get Contents of URL</strong>.
+              </li>
+              <li>
+                Nalepi kopirani link u polje <strong>URL</strong> i klikni <strong>Done</strong>.
+              </li>
+            </ol>
+            <p className="text-[11px] text-slate-500 px-1">
+              Zaštita od duplikata: ako se okidač aktivira više puta u roku od 3 sata, beleži se samo
+              jedan trening.
+            </p>
+          </div>
+        ) : (
+          <p className="text-xs text-amber-300/90">
+            Pokreni SQL migraciju <code>003_gym_checkins.sql</code> u Supabase-u pa osveži aplikaciju
+            da dobiješ svoj lični link za iPhone Prečicu.
+          </p>
+        )}
+      </section>
 
       {/* iPhone Install Guide */}
       <section className="rounded-3xl bg-slate-900/60 border border-slate-800/80 p-4 space-y-2">
