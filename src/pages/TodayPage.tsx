@@ -12,15 +12,17 @@ import {
   shiftDateISO,
 } from '../lib/nutrition';
 import { WaterWidget } from '../components/WaterWidget';
+import { StepsWidget } from '../components/StepsWidget';
 import { MedicationsWidget } from '../components/MedicationsWidget';
 import { LogFoodModal } from '../components/LogFoodModal';
-import type { FoodLog, MealType, WaterLog } from '../types/database';
+import type { FoodLog, MealType, StepLog, WaterLog } from '../types/database';
 
 export function TodayPage() {
   const { user, profile } = useAuth();
   const [dateISO, setDateISO] = useState(getTodayISO);
   const [foodLogs, setFoodLogs] = useState<FoodLog[]>([]);
   const [waterLogs, setWaterLogs] = useState<WaterLog[]>([]);
+  const [stepLog, setStepLog] = useState<StepLog | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [logModalOpen, setLogModalOpen] = useState(false);
@@ -30,7 +32,7 @@ export function TodayPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const [foodRes, waterRes] = await Promise.all([
+      const [foodRes, waterRes, stepRes] = await Promise.all([
         supabase
           .from('food_logs')
           .select('*')
@@ -43,10 +45,17 @@ export function TodayPage() {
           .eq('user_id', user.id)
           .eq('logged_date', dateISO)
           .order('created_at', { ascending: true }),
+        supabase
+          .from('step_logs')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('logged_date', dateISO)
+          .maybeSingle(),
       ]);
 
       if (foodRes.data) setFoodLogs(foodRes.data as FoodLog[]);
       if (waterRes.data) setWaterLogs(waterRes.data as WaterLog[]);
+      setStepLog((stepRes.data as StepLog | null) ?? null);
     } finally {
       setLoading(false);
     }
@@ -73,6 +82,7 @@ export function TodayPage() {
   const carbsGoal = profile?.carbs_goal ?? 220;
   const fatGoal = profile?.fat_goal ?? 70;
   const waterGoal = profile?.water_goal_ml ?? 2500;
+  const stepGoal = profile?.daily_step_goal ?? 10000;
 
   const remainingKcal = round0(kcalGoal - totals.kcal);
   const kcalPct = Math.min(100, Math.round((totals.kcal / Math.max(kcalGoal, 1)) * 100));
@@ -268,6 +278,9 @@ export function TodayPage() {
         onAddWater={handleAddWater}
         onUndoLast={handleUndoWater}
       />
+
+      {/* Automatic Step Count Widget */}
+      <StepsWidget stepLog={stepLog} goal={stepGoal} />
 
       {/* Medications & Supplements Widget */}
       <MedicationsWidget dateISO={dateISO} />

@@ -16,7 +16,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { getTodayISO, round0, round1, shiftDateISO } from '../lib/nutrition';
 import { GymMonthlyCard } from '../components/GymMonthlyCard';
-import type { FoodLog, GymCheckin, WaterLog, WeightLog } from '../types/database';
+import type { FoodLog, GymCheckin, StepLog, WaterLog, WeightLog } from '../types/database';
 
 type RangeDays = 7 | 30 | 90;
 
@@ -33,6 +33,7 @@ export function ProgressPage() {
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [foodLogs, setFoodLogs] = useState<Pick<FoodLog, 'logged_date' | 'kcal'>[]>([]);
   const [waterLogs, setWaterLogs] = useState<Pick<WaterLog, 'logged_date' | 'amount_ml'>[]>([]);
+  const [stepLogs, setStepLogs] = useState<Pick<StepLog, 'logged_date' | 'steps'>[]>([]);
   const [gymCheckins, setGymCheckins] = useState<GymCheckin[]>([]);
   const [gymMonth, setGymMonth] = useState(() => {
     const now = new Date();
@@ -52,7 +53,7 @@ export function ProgressPage() {
     const startISO = shiftDateISO(getTodayISO(), -(range - 1));
 
     try {
-      const [wRes, fRes, waRes, gymRes] = await Promise.all([
+      const [wRes, fRes, waRes, gymRes, stepRes] = await Promise.all([
         supabase
           .from('weight_logs')
           .select('*')
@@ -75,12 +76,18 @@ export function ProgressPage() {
           .eq('user_id', user.id)
           .order('checked_in_at', { ascending: false })
           .limit(200),
+        supabase
+          .from('step_logs')
+          .select('logged_date, steps')
+          .eq('user_id', user.id)
+          .gte('logged_date', startISO),
       ]);
 
       if (wRes.data) setWeightLogs(wRes.data as WeightLog[]);
       if (fRes.data) setFoodLogs(fRes.data as Pick<FoodLog, 'logged_date' | 'kcal'>[]);
       if (waRes.data) setWaterLogs(waRes.data as Pick<WaterLog, 'logged_date' | 'amount_ml'>[]);
       if (gymRes.data) setGymCheckins(gymRes.data as GymCheckin[]);
+      if (stepRes.data) setStepLogs(stepRes.data as Pick<StepLog, 'logged_date' | 'steps'>[]);
     } finally {
       setLoading(false);
     }
@@ -167,19 +174,33 @@ export function ProgressPage() {
       waterByDate.set(w.logged_date, (waterByDate.get(w.logged_date) ?? 0) + Number(w.amount_ml));
     }
 
+    const stepsByDate = new Map<string, number>();
+    for (const s of stepLogs) {
+      stepsByDate.set(s.logged_date, Number(s.steps));
+    }
+
     const daysCount = Math.min(range, 30);
     const today = getTodayISO();
-    const arr: { date: string; kcal: number; water: number }[] = [];
+    const arr: { date: string; kcal: number; water: number; steps: number }[] = [];
     for (let i = daysCount - 1; i >= 0; i--) {
       const d = shiftDateISO(today, -i);
       arr.push({
         date: shortDateLabel(d),
         kcal: round0(kcalByDate.get(d) ?? 0),
         water: round0(waterByDate.get(d) ?? 0),
+        steps: round0(stepsByDate.get(d) ?? 0),
       });
     }
     return arr;
-  }, [foodLogs, waterLogs, range]);
+  }, [foodLogs, waterLogs, stepLogs, range]);
+
+  const avgSteps = useMemo(() => {
+    const activeDays = stepLogs.filter((s) => s.steps > 0);
+    if (activeDays.length === 0) return 0;
+    return Math.round(
+      activeDays.reduce((sum, s) => sum + Number(s.steps), 0) / activeDays.length
+    );
+  }, [stepLogs]);
 
   const latestWeight = weightLogs[0]?.weight_kg ? Number(weightLogs[0].weight_kg) : null;
   const oldestInPeriod =
@@ -366,6 +387,42 @@ export function ProgressPage() {
                 </ResponsiveContainer>
               </div>
             )}
+          </section>
+
+          {/* Steps Chart */}
+          <section className="rounded-3xl bg-slate-900/75 border border-slate-800 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Dnevni koraci</h2>
+              <span className="text-[11px] text-slate-400">
+                {avgSteps > 0
+                  ? `Prosek: ${avgSteps.toLocaleString('sr-RS')} · `
+                  : ''}
+                Cilj: {(profile?.daily_step_goal ?? 10000).toLocaleString('sr-RS')}
+              </span>
+            </div>
+            <div className="h-44 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={dailySeries} margin={{ top: 8, right: 6, left: -10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
+                  <XAxis dataKey="date" stroke="#64748b" tick={{ fontSize: 10 }} />
+                  <YAxis stroke="#64748b" tick={{ fontSize: 10 }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      borderColor: '#334155',
+                      borderRadius: '12px',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <ReferenceLine
+                    y={profile?.daily_step_goal ?? 10000}
+                    stroke="#f59e0b"
+                    strokeDasharray="4 4"
+                  />
+                  <Bar dataKey="steps" name="Koraci" fill="#fbbf24" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </section>
 
           {/* Calories Chart */}

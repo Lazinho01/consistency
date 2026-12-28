@@ -8,6 +8,7 @@ import {
   Droplets,
   Dumbbell,
   Flame,
+  Footprints,
   HeartHandshake,
   KeyRound,
   Loader2,
@@ -46,6 +47,7 @@ import type {
   PartnerInvite,
   PartnerLink,
   Profile,
+  StepLog,
   WaterLog,
   WeightLog,
 } from '../types/database';
@@ -76,8 +78,10 @@ export function PartnerPage() {
   // Linked data (mine + partner's)
   const [myFood, setMyFood] = useState<FoodLog[]>([]);
   const [myWater, setMyWater] = useState<WaterLog[]>([]);
+  const [mySteps, setMySteps] = useState<number>(0);
   const [partnerFood, setPartnerFood] = useState<FoodLog[]>([]);
   const [partnerWater, setPartnerWater] = useState<WaterLog[]>([]);
+  const [partnerSteps, setPartnerSteps] = useState<number>(0);
   const [partnerWeights, setPartnerWeights] = useState<WeightLog[]>([]);
   const [myCheckins, setMyCheckins] = useState<GymCheckin[]>([]);
   const [partnerCheckins, setPartnerCheckins] = useState<GymCheckin[]>([]);
@@ -143,6 +147,8 @@ export function PartnerPage() {
           pGymRes,
           pMedRes,
           pMedLogRes,
+          myStepRes,
+          pStepRes,
         ] = await Promise.all([
           supabase.from('profiles').select('*').eq('id', otherId).maybeSingle(),
           supabase
@@ -196,6 +202,18 @@ export function PartnerPage() {
             .select('*')
             .eq('user_id', otherId)
             .eq('logged_date', dateISO),
+          supabase
+            .from('step_logs')
+            .select('*')
+            .eq('user_id', user.id)
+            .eq('logged_date', dateISO)
+            .maybeSingle(),
+          supabase
+            .from('step_logs')
+            .select('*')
+            .eq('user_id', otherId)
+            .eq('logged_date', dateISO)
+            .maybeSingle(),
         ]);
 
         if (pProfRes.data) setPartnerProfile(pProfRes.data as Profile);
@@ -211,6 +229,8 @@ export function PartnerPage() {
         else setPartnerMeds([]);
         if (pMedLogRes.data) setPartnerMedLogs(pMedLogRes.data as MedicationLog[]);
         else setPartnerMedLogs([]);
+        setMySteps((myStepRes.data as StepLog | null)?.steps ?? 0);
+        setPartnerSteps((pStepRes.data as StepLog | null)?.steps ?? 0);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Greška pri učitavanju partnera.');
       } finally {
@@ -507,11 +527,15 @@ export function PartnerPage() {
   const pWaterGoal = partnerProfile?.water_goal_ml ?? 2000;
   const myProtGoal = profile?.protein_goal ?? 150;
   const pProtGoal = partnerProfile?.protein_goal ?? 120;
+  const myStepGoal = profile?.daily_step_goal ?? 10000;
+  const pStepGoal = partnerProfile?.daily_step_goal ?? 10000;
 
   const myKcalPct = Math.min(100, Math.round((myTotals.kcal / Math.max(myKcalGoal, 1)) * 100));
   const pKcalPct = Math.min(100, Math.round((partnerTotals.kcal / Math.max(pKcalGoal, 1)) * 100));
   const myWaterPct = Math.min(100, Math.round((myWaterTotal / Math.max(myWaterGoal, 1)) * 100));
   const pWaterPct = Math.min(100, Math.round((partnerWaterTotal / Math.max(pWaterGoal, 1)) * 100));
+  const myStepPct = Math.min(100, Math.round((mySteps / Math.max(myStepGoal, 1)) * 100));
+  const pStepPct = Math.min(100, Math.round((partnerSteps / Math.max(pStepGoal, 1)) * 100));
 
   const partnerSharesWeight = partnerProfile?.share_weight ?? true;
   const latestPartnerWeight =
@@ -672,6 +696,46 @@ export function PartnerPage() {
                 <div
                   className="h-full rounded-full bg-sky-400 transition-all"
                   style={{ width: `${pWaterPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Steps comparison */}
+        <div className="space-y-2 pt-1 border-t border-slate-800/70">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-400">
+            <Footprints className="w-3.5 h-3.5" /> Koraci
+          </div>
+          <div className="space-y-2">
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs">
+                <span className="text-slate-300 font-medium">{myName}</span>
+                <span className="text-slate-400">
+                  <strong className="text-amber-300">{mySteps.toLocaleString('sr-RS')}</strong> /{' '}
+                  {myStepGoal.toLocaleString('sr-RS')} ({myStepPct}%)
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-slate-950 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-amber-400 transition-all"
+                  style={{ width: `${myStepPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs">
+                <span className="text-slate-300 font-medium">{pName}</span>
+                <span className="text-slate-400">
+                  <strong className="text-orange-300">{partnerSteps.toLocaleString('sr-RS')}</strong> /{' '}
+                  {pStepGoal.toLocaleString('sr-RS')} ({pStepPct}%)
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-slate-950 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-orange-400 transition-all"
+                  style={{ width: `${pStepPct}%` }}
                 />
               </div>
             </div>

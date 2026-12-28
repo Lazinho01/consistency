@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   Dumbbell,
+  Footprints,
   Loader2,
   LogOut,
   RefreshCw,
@@ -43,6 +44,7 @@ export function ProfilePage() {
   const [carbsGoal, setCarbsGoal] = useState('220');
   const [fatGoal, setFatGoal] = useState('70');
   const [waterGoal, setWaterGoal] = useState('2500');
+  const [stepGoal, setStepGoal] = useState('10000');
   const [targetWeight, setTargetWeight] = useState('');
 
   // TDEE calculator inputs
@@ -58,6 +60,7 @@ export function ProfilePage() {
   const [savedBanner, setSavedBanner] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [copiedStepsWebhook, setCopiedStepsWebhook] = useState(false);
   const [rotatingToken, setRotatingToken] = useState(false);
 
   // Push notifications state
@@ -76,6 +79,7 @@ export function ProfilePage() {
     setCarbsGoal(String(profile.carbs_goal));
     setFatGoal(String(profile.fat_goal));
     setWaterGoal(String(profile.water_goal_ml));
+    setStepGoal(String(profile.daily_step_goal ?? 10000));
     setTargetWeight(profile.target_weight_kg ? String(profile.target_weight_kg) : '');
 
     if (profile.gender) setGender(profile.gender);
@@ -127,6 +131,7 @@ export function ProfilePage() {
           carbs_goal: Math.max(0, parseInt(carbsGoal, 10) || 220),
           fat_goal: Math.max(0, parseInt(fatGoal, 10) || 70),
           water_goal_ml: Math.max(500, parseInt(waterGoal, 10) || 2500),
+          daily_step_goal: Math.max(1000, parseInt(stepGoal, 10) || 10000),
           target_weight_kg: parsedTargetW,
           gender,
           height_cm: Number.isFinite(parsedHeight) && parsedHeight > 80 ? Math.round(parsedHeight) : null,
@@ -159,12 +164,27 @@ export function ProfilePage() {
     ? `${window.location.origin}/api/checkin?token=${profile.checkin_token}`
     : null;
 
+  const stepsUrl = profile?.checkin_token
+    ? `${window.location.origin}/api/steps?token=${profile.checkin_token}`
+    : null;
+
   const handleCopyCheckinUrl = async () => {
     if (!checkinUrl) return;
     try {
       await navigator.clipboard.writeText(checkinUrl);
       setCopiedWebhook(true);
       window.setTimeout(() => setCopiedWebhook(false), 2500);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleCopyStepsUrl = async () => {
+    if (!stepsUrl) return;
+    try {
+      await navigator.clipboard.writeText(stepsUrl);
+      setCopiedStepsWebhook(true);
+      window.setTimeout(() => setCopiedStepsWebhook(false), 2500);
     } catch {
       // ignore clipboard errors
     }
@@ -506,17 +526,31 @@ export function ProfilePage() {
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label className="text-xs text-slate-400 pl-1">Ciljna telesna težina (kg, opciono)</label>
-          <input
-            type="number"
-            inputMode="decimal"
-            step="0.1"
-            value={targetWeight}
-            onChange={(e) => setTargetWeight(e.target.value)}
-            placeholder="npr. 78.0"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
-          />
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs text-amber-400 pl-1">Dnevni cilj koraka</label>
+            <input
+              type="number"
+              inputMode="numeric"
+              step="500"
+              min="1000"
+              value={stepGoal}
+              onChange={(e) => setStepGoal(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs text-slate-400 pl-1">Ciljna težina (kg)</label>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.1"
+              value={targetWeight}
+              onChange={(e) => setTargetWeight(e.target.value)}
+              placeholder="npr. 78.0"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500"
+            />
+          </div>
         </div>
 
         <button
@@ -675,6 +709,61 @@ export function ProfilePage() {
           <p className="text-xs text-amber-300/90">
             Pokreni SQL migraciju <code>003_gym_checkins.sql</code> u Supabase-u pa osveži aplikaciju
             da dobiješ svoj lični link za iPhone Prečicu.
+          </p>
+        )}
+      </section>
+
+      {/* Automatic Step Count via Apple Health Shortcut */}
+      <section className="rounded-3xl bg-slate-900/80 border border-slate-800 p-4 space-y-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+            <Footprints className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold">Automatski koraci (Apple Health)</h2>
+            <p className="text-xs text-slate-400">
+              Sinhronizuje tačne korake sa iPhone-a / Apple Watch-a
+            </p>
+          </div>
+        </div>
+
+        {stepsUrl ? (
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => void handleCopyStepsUrl()}
+              className="w-full py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-1.5 transition"
+            >
+              {copiedStepsWebhook ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copiedStepsWebhook ? 'Link za korake kopiran!' : 'Kopiraj link za korake (iPhone Prečica)'}
+            </button>
+
+            <ol className="text-xs text-slate-400 space-y-1.5 list-decimal list-inside leading-relaxed bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3">
+              <li>
+                Otvori <strong>Shortcuts (Prečice)</strong> → <strong>Automation</strong> →{' '}
+                <strong>+</strong> → izaberi <strong>Time of Day</strong> (npr. <em>14:00, 19:00, 23:30</em>)
+                ili <strong>Charger → Is Connected</strong> → <strong>Run Immediately</strong>.
+              </li>
+              <li>
+                Izaberi <strong>New Blank Automation</strong> → dodaj akciju{' '}
+                <strong>Find Health Samples</strong>.
+              </li>
+              <li>
+                Podesi: <strong>Type: Steps</strong>, dodaj filter <strong>Start Date is Today</strong>,
+                i postavi <strong>Group by: Day</strong>.
+              </li>
+              <li>
+                Dodaj akciju <strong>Get Contents of URL</strong>, nalepi kopirani link, otvori{' '}
+                <strong>&gt;</strong>, postavi <strong>Method: POST</strong>,{' '}
+                <strong>Request Body: JSON</strong> → <em>Add new field (Text)</em>: Key{' '}
+                <code>steps</code>, Value → iznad tastature izaberi <strong>Health Samples</strong> →{' '}
+                <strong>Done</strong>.
+              </li>
+            </ol>
+          </div>
+        ) : (
+          <p className="text-xs text-amber-300/90">
+            Osveži aplikaciju da dobiješ svoj lični link za sinhronizaciju koraka.
           </p>
         )}
       </section>
