@@ -26,6 +26,7 @@ export interface Profile {
   carbs_goal: number;
   fat_goal: number;
   water_goal_ml: number;
+  daily_step_goal?: number;
   target_weight_kg: number | null;
   height_cm: number | null;
   birth_year: number | null;
@@ -144,6 +145,14 @@ export interface MedicationLog {
   logged_date: string;
   scheduled_time: string;
   taken_at: string;
+}
+
+export interface StepLog {
+  id: string;
+  user_id: string;
+  logged_date: string;
+  steps: number;
+  updated_at: string;
 }
 
 export interface PartnerLink {
