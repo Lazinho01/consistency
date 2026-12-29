@@ -88,6 +88,21 @@ export function parseFlexibleDate(raw) {
   return null;
 }
 
+function getBelgradeTodayAndYesterday() {
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Belgrade',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const now = new Date();
+  const todayISO = fmt.format(now);
+  const [y, m, d] = todayISO.split('-').map(Number);
+  const yDt = new Date(Date.UTC(y, m - 1, d - 1));
+  const yesterdayISO = `${yDt.getUTCFullYear()}-${String(yDt.getUTCMonth() + 1).padStart(2, '0')}-${String(yDt.getUTCDate()).padStart(2, '0')}`;
+  return { todayISO, yesterdayISO };
+}
+
 function splitToList(raw) {
   if (Array.isArray(raw)) return raw;
   if (typeof raw === 'string') {
@@ -159,10 +174,15 @@ export default async function handler(req, res) {
   try {
     // Multi-day mode: when dates align 1:1 with steps (e.g. "last 3 days" grouped by Day)
     if (dateList.length > 0 && dateList.length === stepList.length && dateList.every(Boolean)) {
-      // Aggregate if duplicate dates ever appear (e.g. ungrouped samples)
+      const { todayISO, yesterdayISO } = getBelgradeTodayAndYesterday();
+      const allowedDates = new Set([todayISO, yesterdayISO]);
+
+      // Aggregate per date, keeping ONLY complete calendar days (today & yesterday)
+      // so the oldest partial day in a rolling 72h Shortcuts window never overwrites past data.
       const byDate = new Map();
       for (let i = 0; i < stepList.length; i++) {
         const d = dateList[i];
+        if (!allowedDates.has(d)) continue;
         byDate.set(d, (byDate.get(d) ?? 0) + stepList[i]);
       }
 
