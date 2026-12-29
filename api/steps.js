@@ -7,12 +7,10 @@ function parseSingleStepNumber(raw) {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  // Strip non-numeric suffixes (e.g. "8432 steps", "8432 count")
   const match = trimmed.match(/[\d.,\s]+/);
   if (!match) return null;
   let numStr = match[0].replace(/\s+/g, '');
 
-  // Handle thousand separators vs decimals (e.g. "10.250" or "10,250" vs "8432,5" or "8432.5")
   if (/^\d{1,3}([.,]\d{3})+$/.test(numStr)) {
     numStr = numStr.replace(/[.,]/g, '');
   } else {
@@ -23,37 +21,105 @@ function parseSingleStepNumber(raw) {
   return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
 }
 
-function parseStepsInput(raw) {
-  if (raw === null || raw === undefined) return null;
+const MONTH_MAP = {
+  jan: 1, januar: 1, january: 1,
+  feb: 2, februar: 2, february: 2,
+  mar: 3, mart: 3, march: 3,
+  apr: 4, april: 4,
+  maj: 5, may: 5,
+  jun: 6, june: 6,
+  jul: 7, july: 7,
+  avg: 8, avgust: 8, aug: 8, august: 8,
+  sep: 9, sept: 9, septembar: 9, september: 9,
+  okt: 10, oktobar: 10, oct: 10, october: 10,
+  nov: 11, novembar: 11, november: 11,
+  dec: 12, decembar: 12, december: 12,
+};
 
-  if (Array.isArray(raw)) {
-    let sum = 0;
-    let found = false;
-    for (const item of raw) {
-      const n = parseSingleStepNumber(item);
-      if (n !== null) {
-        sum += n;
-        found = true;
-      }
-    }
-    return found ? sum : null;
+function toISODate(y, m, d) {
+  if (y < 2020 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+export function parseFlexibleDate(raw) {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (!s) return null;
+
+  // 1. ISO date / timestamp: 2026-12-28 or 2026-12-28T00:00:00+01:00
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    return toISODate(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
   }
 
-  if (typeof raw === 'string' && /[\r\n]/.test(raw)) {
-    const lines = raw.split(/[\r\n]+/).filter((l) => l.trim().length > 0);
-    let sum = 0;
-    let found = false;
-    for (const line of lines) {
-      const n = parseSingleStepNumber(line);
-      if (n !== null) {
-        sum += n;
-        found = true;
-      }
-    }
-    return found ? sum : null;
+  // 2. Serbian/European numeric: 28. 12. 2026. or 28.12.2026
+  const dotMatch = s.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);
+  if (dotMatch) {
+    return toISODate(Number(dotMatch[3]), Number(dotMatch[2]), Number(dotMatch[1]));
   }
 
-  return parseSingleStepNumber(raw);
+  // 3. Text month: "28. dec 2026." or "28 Dec 2026"
+  const dayMonthMatch = s.match(/^(\d{1,2})\.?\s+([a-zA-ZčćžšđČĆŽŠĐ]+)\.?\s+(\d{4})/);
+  if (dayMonthMatch) {
+    const m = MONTH_MAP[dayMonthMatch[2].toLowerCase()];
+    if (m) return toISODate(Number(dayMonthMatch[3]), m, Number(dayMonthMatch[1]));
+  }
+
+  // 4. English "Dec 28, 2026 at 00:00"
+  const monthDayMatch = s.match(/^([a-zA-Z]+)\.?\s+(\d{1,2}),?\s+(\d{4})/);
+  if (monthDayMatch) {
+    const m = MONTH_MAP[monthDayMatch[1].toLowerCase()];
+    if (m) return toISODate(Number(monthDayMatch[3]), m, Number(monthDayMatch[2]));
+  }
+
+  // 5. Fallback native Date parser (handles RFC formats)
+  const cleaned = s.replace(/\s+at\s+/i, ' ');
+  const dt = new Date(cleaned);
+  if (!Number.isNaN(dt.getTime())) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Belgrade',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(dt);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(parts)) return parts;
+  }
+
+  return null;
+}
+
+function splitToList(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    return raw
+      .split(/[\r\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  if (raw !== null && raw !== undefined) return [raw];
+  return [];
+}
+
+async function syncOneDay(supabaseUrl, supabaseKey, token, steps, dateISO) {
+  const rpcRes = await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/sync_daily_steps`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: supabaseKey,
+      Authorization: `Bearer ${supabaseKey}`,
+    },
+    body: JSON.stringify({
+      p_token: token,
+      p_steps: steps,
+      p_date: dateISO,
+    }),
+  });
+
+  const data = await rpcRes.json().catch(() => null);
+  if (!rpcRes.ok || !data || data.ok === false) {
+    throw new Error(data?.error || data?.message || 'Step sync failed');
+  }
+  return data;
 }
 
 export default async function handler(req, res) {
@@ -78,43 +144,56 @@ export default async function handler(req, res) {
   }
 
   const rawSteps = req.query?.steps ?? body.steps;
-  const steps = parseStepsInput(rawSteps);
+  const rawDates = req.query?.dates ?? body.dates ?? req.query?.date ?? body.date;
 
-  if (steps === null || steps < 0 || steps > 250000) {
-    return res.status(400).json({
-      ok: false,
-      error: 'Missing or invalid steps value',
-    });
+  const stepList = splitToList(rawSteps)
+    .map(parseSingleStepNumber)
+    .filter((n) => n !== null);
+
+  if (stepList.length === 0) {
+    return res.status(400).json({ ok: false, error: 'Missing or invalid steps value' });
   }
 
-  const rawDate = typeof (req.query?.date ?? body.date) === 'string'
-    ? String(req.query?.date ?? body.date).trim()
-    : null;
-  const validDate = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : null;
+  const dateList = splitToList(rawDates).map(parseFlexibleDate);
 
   try {
-    const rpcRes = await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/sync_daily_steps`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-      },
-      body: JSON.stringify({
-        p_token: token,
-        p_steps: steps,
-        p_date: validDate,
-      }),
-    });
+    // Multi-day mode: when dates align 1:1 with steps (e.g. "last 3 days" grouped by Day)
+    if (dateList.length > 0 && dateList.length === stepList.length && dateList.every(Boolean)) {
+      // Aggregate if duplicate dates ever appear (e.g. ungrouped samples)
+      const byDate = new Map();
+      for (let i = 0; i < stepList.length; i++) {
+        const d = dateList[i];
+        byDate.set(d, (byDate.get(d) ?? 0) + stepList[i]);
+      }
 
-    const data = await rpcRes.json().catch(() => null);
+      const synced = [];
+      for (const [d, s] of byDate.entries()) {
+        if (s >= 0 && s <= 250000) {
+          const result = await syncOneDay(supabaseUrl, supabaseKey, token, s, d);
+          synced.push({ logged_date: result.logged_date, steps: result.steps });
+        }
+      }
 
-    if (!rpcRes.ok || !data || data.ok === false) {
-      return res.status(400).json({
-        ok: false,
-        error: data?.error || data?.message || 'Step sync failed',
+      synced.sort((a, b) => a.logged_date.localeCompare(b.logged_date));
+      const summary = synced
+        .map((r) => `${r.logged_date.slice(8, 10)}.${r.logged_date.slice(5, 7)}.: ${Number(r.steps).toLocaleString('sr-RS')}`)
+        .join(' | ');
+
+      return res.status(200).json({
+        ok: true,
+        days: synced,
+        message: `Sinhronizovano (${synced.length} d): ${summary}`,
       });
     }
+
+    // Single-day fallback mode (sum all provided step numbers for today or given single date)
+    const totalSteps = stepList.reduce((acc, n) => acc + n, 0);
+    if (totalSteps < 0 || totalSteps > 250000) {
+      return res.status(400).json({ ok: false, error: 'Invalid steps value' });
+    }
+
+    const singleDate = dateList.length === 1 ? dateList[0] : null;
+    const data = await syncOneDay(supabaseUrl, supabaseKey, token, totalSteps, singleDate);
 
     return res.status(200).json({
       ok: true,
@@ -122,7 +201,10 @@ export default async function handler(req, res) {
       logged_date: data.logged_date,
       message: `Sinhronizovano: ${Number(data.steps).toLocaleString('sr-RS')} koraka`,
     });
-  } catch {
-    return res.status(500).json({ ok: false, error: 'Internal server error' });
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Step sync failed',
+    });
   }
 }

@@ -740,24 +740,24 @@ export function ProfilePage() {
 
             <ol className="text-xs text-slate-400 space-y-1.5 list-decimal list-inside leading-relaxed bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3">
               <li>
-                Otvori <strong>Shortcuts (Prečice)</strong> → <strong>Automation</strong> →{' '}
-                <strong>+</strong> → izaberi <strong>Time of Day</strong> (npr. <em>14:00, 19:00, 23:30</em>)
-                ili <strong>Charger → Is Connected</strong> → <strong>Run Immediately</strong>.
+                Napravi novu prečicu <strong>Sync Koraci</strong> u aplikaciji{' '}
+                <strong>Shortcuts (Prečice)</strong> i dodaj akciju <strong>Find Health Samples</strong>.
               </li>
               <li>
-                Izaberi <strong>New Blank Automation</strong> → dodaj akciju{' '}
-                <strong>Find Health Samples</strong>.
-              </li>
-              <li>
-                Podesi: <strong>Type: Steps</strong>, dodaj filter <strong>Start Date is Today</strong>,
-                i postavi <strong>Group by: Day</strong>.
+                Podesi: <strong>Type: Steps</strong>, filter <strong>Start Date is in the last 3 days</strong>,
+                i <strong>Group by: Day</strong> *(tako uvek dopuni i jučerašnji konačan zbir!)*.
               </li>
               <li>
                 Dodaj akciju <strong>Get Contents of URL</strong>, nalepi kopirani link, otvori{' '}
                 <strong>&gt;</strong>, postavi <strong>Method: POST</strong>,{' '}
-                <strong>Request Body: JSON</strong> → <em>Add new field (Text)</em>: Key{' '}
-                <code>steps</code>, Value → iznad tastature izaberi <strong>Health Samples</strong> →{' '}
-                <strong>Done</strong>.
+                <strong>Request Body: JSON</strong> → dodaj dva Text polja: <code>steps</code> (izaberi{' '}
+                <strong>Health Samples</strong>) i <code>dates</code> (izaberi{' '}
+                <strong>Health Samples → Start Date</strong>).
+              </li>
+              <li>
+                U kartici <strong>Automation → + → App</strong> izaberi npr. WhatsApp/Instagram →{' '}
+                <strong>Is Opened</strong> → <strong>Run Immediately</strong> (isključi{' '}
+                <em>Notify When Run</em>) → <strong>Run Shortcut: Sync Koraci</strong>.
               </li>
             </ol>
           </div>
