@@ -1,11 +1,12 @@
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
 export type Gender = 'male' | 'female';
-export type IngredientUnit = 'g' | 'ml';
+export type IngredientUnit = 'g' | 'ml' | 'porcija';
 export type IngredientSource = 'manual' | 'openfoodfacts' | 'seed';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type IntakeTiming = 'before_meal' | 'with_meal' | 'after_meal' | 'anytime';
 
 export const INGREDIENT_CATEGORIES = [
+  'Gotova jela',
   'Voće',
   'Povrće',
   'Meso i riba',

@@ -25,10 +25,13 @@ export function round0(val: number): number {
 }
 
 export function calcMacrosForAmount(
-  ingredient: Pick<Ingredient, 'kcal_per_100g' | 'protein_per_100g' | 'carbs_per_100g' | 'fat_per_100g'>,
+  ingredient: Pick<
+    Ingredient,
+    'kcal_per_100g' | 'protein_per_100g' | 'carbs_per_100g' | 'fat_per_100g'
+  > & { unit?: Ingredient['unit'] },
   amount: number
 ): MacroTotals {
-  const factor = amount / 100;
+  const factor = ingredient.unit === 'porcija' ? amount : amount / 100;
   return {
     kcal: round1(Number(ingredient.kcal_per_100g) * factor),
     protein: round1(Number(ingredient.protein_per_100g) * factor),
