@@ -95,7 +95,7 @@ export function RecipeFormModal({
   const addIngredient = (ing: Ingredient) => {
     setItems((prev) => {
       if (prev.some((p) => p.ingredient.id === ing.id)) return prev;
-      return [...prev, { ingredient: ing, grams: '100' }];
+      return [...prev, { ingredient: ing, grams: ing.unit === 'porcija' ? '1' : '100' }];
     });
     setPickerSearch('');
   };
@@ -309,7 +309,9 @@ export function RecipeFormModal({
                           onChange={(e) => updateGrams(item.ingredient.id, e.target.value)}
                           className="w-20 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-right text-sm text-white focus:outline-none focus:border-emerald-500"
                         />
-                        <span className="text-xs text-slate-400 w-5">{item.ingredient.unit}</span>
+                        <span className="text-xs text-slate-400 w-8">
+                          {item.ingredient.unit === 'porcija' ? 'porc.' : item.ingredient.unit}
+                        </span>
                         <button
                           type="button"
                           onClick={() => removeIngredient(item.ingredient.id)}
@@ -354,7 +356,8 @@ export function RecipeFormModal({
                     <div className="min-w-0">
                       <p className="text-xs font-medium text-slate-200 truncate">{ing.name}</p>
                       <p className="text-[10px] text-slate-500">
-                        {round0(ing.kcal_per_100g)} kcal / 100{ing.unit}
+                        {round0(ing.kcal_per_100g)}{' '}
+                        {ing.unit === 'porcija' ? 'kcal / porcija' : `kcal / 100${ing.unit}`}
                       </p>
                     </div>
                     <Plus className="w-4 h-4 text-emerald-400 shrink-0" />

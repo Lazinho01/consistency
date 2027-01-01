@@ -141,7 +141,7 @@ export function LogFoodModal({
         const ing = existing as Ingredient;
         setSelectedRecipe(null);
         setSelectedIngredient(ing);
-        setAmountInput('100');
+        setAmountInput(ing.unit === 'porcija' ? '1' : '100');
         setBarcodeMsg(`Pronađeno u zajedničkom katalogu: ${ing.name}`);
         return;
       }
@@ -172,6 +172,7 @@ export function LogFoodModal({
     if (!Number.isFinite(amount) || amount <= 0) return;
 
     const macros = calcMacrosForAmount(selectedIngredient, amount);
+    const isPortion = selectedIngredient.unit === 'porcija';
     setSaving(true);
     try {
       const { error } = await supabase.from('food_logs').insert({
@@ -179,11 +180,11 @@ export function LogFoodModal({
         logged_date: dateISO,
         meal_type: mealType,
         ingredient_id: selectedIngredient.id,
-        item_name: selectedIngredient.brand
+        item_name: selectedIngredient.brand && !isPortion
           ? `${selectedIngredient.name} (${selectedIngredient.brand})`
           : selectedIngredient.name,
         amount,
-        unit: selectedIngredient.unit,
+        unit: isPortion ? (amount === 1 ? 'porcija' : 'porc.') : selectedIngredient.unit,
         kcal: macros.kcal,
         protein: macros.protein,
         carbs: macros.carbs,
@@ -366,7 +367,9 @@ export function LogFoodModal({
                 <div className="space-y-2">
                   <label className="text-xs text-slate-400">
                     {selectedIngredient
-                      ? `Količina (${selectedIngredient.unit})`
+                      ? selectedIngredient.unit === 'porcija'
+                        ? `Broj porcija${selectedIngredient.brand ? ` (${selectedIngredient.brand})` : ''}`
+                        : `Količina (${selectedIngredient.unit})`
                       : `Broj porcija (recept ima ukupno ${selectedRecipe?.servings} porc.)`}
                   </label>
                   <input
@@ -379,7 +382,10 @@ export function LogFoodModal({
                     className="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-lg font-semibold text-white focus:outline-none focus:border-emerald-500"
                   />
                   <div className="flex gap-2 flex-wrap">
-                    {(selectedIngredient ? [50, 100, 150, 200, 250] : [0.5, 1, 1.5, 2]).map((val) => (
+                    {(selectedIngredient && selectedIngredient.unit !== 'porcija'
+                      ? [50, 100, 150, 200, 250]
+                      : [0.5, 1, 1.5, 2]
+                    ).map((val) => (
                       <button
                         key={val}
                         type="button"
@@ -387,7 +393,9 @@ export function LogFoodModal({
                         className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200"
                       >
                         {val}
-                        {selectedIngredient ? selectedIngredient.unit : ' porc.'}
+                        {selectedIngredient && selectedIngredient.unit !== 'porcija'
+                          ? selectedIngredient.unit
+                          : ' porc.'}
                       </button>
                     ))}
                   </div>
@@ -469,7 +477,7 @@ export function LogFoodModal({
                       type="button"
                       onClick={() => {
                         setSelectedIngredient(ing);
-                        setAmountInput('100');
+                        setAmountInput(ing.unit === 'porcija' ? '1' : '100');
                       }}
                       className="w-full text-left p-3 rounded-2xl bg-slate-950/70 hover:bg-slate-800/70 border border-slate-800/80 transition flex items-center justify-between gap-3"
                     >
@@ -482,7 +490,9 @@ export function LogFoodModal({
                       </div>
                       <div className="text-right shrink-0">
                         <p className="text-sm font-bold text-emerald-400">{round0(ing.kcal_per_100g)}</p>
-                        <p className="text-[10px] text-slate-500">kcal / 100{ing.unit}</p>
+                        <p className="text-[10px] text-slate-500">
+                          {ing.unit === 'porcija' ? 'kcal / porcija' : `kcal / 100${ing.unit}`}
+                        </p>
                       </div>
                     </button>
                   ))
@@ -545,7 +555,7 @@ export function LogFoodModal({
           setIngredients((prev) => [created, ...prev]);
           setNewIngredientModal({ open: false });
           setSelectedIngredient(created);
-          setAmountInput('100');
+          setAmountInput(created.unit === 'porcija' ? '1' : '100');
         }}
       />
     </>

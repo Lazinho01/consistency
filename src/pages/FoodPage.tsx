@@ -316,7 +316,9 @@ export function FoodPage() {
                       <p className="text-sm font-bold text-emerald-400">
                         {round0(Number(ing.kcal_per_100g))}
                       </p>
-                      <p className="text-[10px] text-slate-500">kcal/100{ing.unit}</p>
+                      <p className="text-[10px] text-slate-500">
+                        {ing.unit === 'porcija' ? 'kcal/porcija' : `kcal/100${ing.unit}`}
+                      </p>
                     </div>
                     {isMine && (
                       <div className="flex items-center gap-1 pl-1 border-l border-slate-800">

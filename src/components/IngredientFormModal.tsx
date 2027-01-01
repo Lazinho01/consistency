@@ -175,7 +175,11 @@ export function IngredientFormModal({
                   ? 'Proveri pronađeni proizvod'
                   : 'Novi sastojak (zajednički katalog)'}
             </h3>
-            <p className="text-xs text-slate-400">Nutritivne vrednosti na 100{unit}</p>
+            <p className="text-xs text-slate-400">
+              {unit === 'porcija'
+                ? 'Nutritivne vrednosti za 1 porciju'
+                : `Nutritivne vrednosti na 100${unit}`}
+            </p>
           </div>
           <button
             type="button"
@@ -213,23 +217,25 @@ export function IngredientFormModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs text-slate-400 pl-1">Brend (opciono)</label>
+              <label className="text-xs text-slate-400 pl-1">
+                {unit === 'porcija' ? 'Opis porcije (opciono)' : 'Brend (opciono)'}
+              </label>
               <input
                 type="text"
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
-                placeholder="npr. Imlek"
+                placeholder={unit === 'porcija' ? 'npr. 1 tanjir (~350g)' : 'npr. Imlek'}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
               />
             </div>
 
             <div className="space-y-1">
               <label className="text-xs text-slate-400 pl-1">Jedinica mere</label>
-              <div className="grid grid-cols-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+              <div className="grid grid-cols-3 bg-slate-950 p-1 rounded-xl border border-slate-800">
                 <button
                   type="button"
                   onClick={() => setUnit('g')}
-                  className={`py-1.5 rounded-lg text-sm font-medium transition ${
+                  className={`py-1.5 rounded-lg text-xs font-medium transition ${
                     unit === 'g' ? 'bg-slate-800 text-white' : 'text-slate-400'
                   }`}
                 >
@@ -238,11 +244,23 @@ export function IngredientFormModal({
                 <button
                   type="button"
                   onClick={() => setUnit('ml')}
-                  className={`py-1.5 rounded-lg text-sm font-medium transition ${
+                  className={`py-1.5 rounded-lg text-xs font-medium transition ${
                     unit === 'ml' ? 'bg-slate-800 text-white' : 'text-slate-400'
                   }`}
                 >
                   ml
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUnit('porcija');
+                    if (category === 'Ostalo') setCategory('Gotova jela');
+                  }}
+                  className={`py-1.5 rounded-lg text-xs font-medium transition ${
+                    unit === 'porcija' ? 'bg-slate-800 text-white' : 'text-slate-400'
+                  }`}
+                >
+                  porc.
                 </button>
               </div>
             </div>
@@ -278,7 +296,9 @@ export function IngredientFormModal({
 
           <div className="pt-1">
             <p className="text-xs font-medium text-slate-300 mb-2 pl-1">
-              Nutritivne vrednosti na 100{unit}
+              {unit === 'porcija'
+                ? 'Nutritivne vrednosti za 1 porciju'
+                : `Nutritivne vrednosti na 100${unit}`}
             </p>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
