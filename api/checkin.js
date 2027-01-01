@@ -1,3 +1,5 @@
+import { sendNotification, setVapidDetails } from 'web-push';
+
 const NON_STOP_FITNESS_CLUBS = [
   { name: 'Non Stop Fitness Banovo Brdo', lat: 44.78294, lon: 20.4217 },
   { name: 'Non Stop Fitness Autokomanda', lat: 44.79259, lon: 20.46714 },
@@ -57,6 +59,60 @@ export function findNearestClub(lat, lon) {
 function formatDistance(meters) {
   if (meters < 1000) return `${Math.round(meters)} m`;
   return `${(meters / 1000).toFixed(1)} km`;
+}
+
+async function sendCheckinPush({ supabaseUrl, supabaseKey, token, placeLabel, formattedTime }) {
+  const vapidPublic = process.env.VITE_VAPID_PUBLIC_KEY;
+  const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
+  const vapidSubject = process.env.VAPID_SUBJECT || 'mailto:consistency@example.com';
+
+  if (!vapidPublic || !vapidPrivate) return 0;
+
+  try {
+    const subRes = await fetch(
+      `${supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/get_push_subscriptions_for_token`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+        },
+        body: JSON.stringify({ p_token: token }),
+      }
+    );
+
+    const subs = await subRes.json().catch(() => null);
+    if (!subRes.ok || !Array.isArray(subs) || subs.length === 0) return 0;
+
+    setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
+
+    const payload = JSON.stringify({
+      title: 'Consistency — Ulazak u teretanu',
+      body: `Prijavljen ulazak u ${placeLabel}${formattedTime ? ` (${formattedTime})` : ''}.`,
+      url: '/',
+      tag: 'consistency-gym-checkin',
+    });
+
+    let sent = 0;
+    for (const sub of subs) {
+      try {
+        await sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: { p256dh: sub.p256dh, auth: sub.auth },
+          },
+          payload
+        );
+        sent += 1;
+      } catch {
+        // Ignore stale endpoints so check-in itself never fails
+      }
+    }
+    return sent;
+  } catch {
+    return 0;
+  }
 }
 
 export default async function handler(req, res) {
@@ -149,10 +205,22 @@ export default async function handler(req, res) {
     const resolvedGym = data.gym_name || gymName;
     const placeLabel = resolvedGym ? resolvedGym : 'teretanu';
 
+    let notified = 0;
+    if (!data.duplicate) {
+      notified = await sendCheckinPush({
+        supabaseUrl,
+        supabaseKey,
+        token,
+        placeLabel,
+        formattedTime,
+      });
+    }
+
     return res.status(200).json({
       ok: true,
       logged: true,
       duplicate: Boolean(data.duplicate),
+      notified,
       checked_in_at: data.checked_in_at,
       gym_name: resolvedGym || null,
       message: data.duplicate
