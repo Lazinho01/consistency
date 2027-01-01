@@ -682,11 +682,12 @@ export function ProfilePage() {
             <ol className="text-xs text-slate-400 space-y-1.5 list-decimal list-inside leading-relaxed bg-slate-950/70 border border-slate-800/80 rounded-2xl p-3">
               <li>
                 Otvori iPhone aplikaciju <strong>Shortcuts (Prečice)</strong> → donja kartica{' '}
-                <strong>Automation</strong> → <strong>+</strong> → <strong>Arrive (Dolazak)</strong>.
+                <strong>Automation</strong> → <strong>+</strong> → <strong>App</strong>.
               </li>
               <li>
-                Izaberi adresu teretane → <strong>Run Immediately</strong> → <strong>Next</strong> →{' '}
-                <strong>New Blank Automation</strong>.
+                Izaberi aplikaciju <strong>Non Stop Fitness</strong> → <strong>Is Opened</strong> →{' '}
+                <strong>Run Immediately</strong> (isključi <em>Notify When Run</em>) →{' '}
+                <strong>Next</strong> → <strong>New Blank Automation</strong>.
               </li>
               <li>
                 Dodaj prvu akciju: <strong>Get Current Location</strong>.
@@ -694,15 +695,15 @@ export function ProfilePage() {
               <li>
                 Dodaj drugu akciju: <strong>Get Contents of URL</strong>, nalepi kopirani link,
                 otvori strelicu <strong>&gt;</strong>, postavi <strong>Method: POST</strong> i u{' '}
-                <strong>Request Body (JSON)</strong> dodaj dva polja: <code>lat</code> (izaberi{' '}
+                <strong>Request Body (JSON)</strong> dodaj dva Text polja: <code>lat</code> (izaberi{' '}
                 <em>Current Location → Latitude</em>) i <code>lon</code> (izaberi{' '}
                 <em>Current Location → Longitude</em>) → <strong>Done</strong>.
               </li>
             </ol>
             <p className="text-[11px] text-slate-500 px-1">
-              Aplikacija sama prepoznaje tačan <strong>Non Stop Fitness</strong> klub po GPS lokaciji
-              (npr. Banovo Brdo, Novi Beograd, Autokomanda...), a ako ideš u više klubova samo
-              ponovi korake za drugu adresu sa istim linkom.
+              Ulazak se beleži <strong>samo kad si u krugu od 450m</strong> od nekog od 18{' '}
+              <strong>Non Stop Fitness</strong> klubova — ako otvoriš aplikaciju kod kuće da pogledaš
+              članarinu, zahtev se automatski ignoriše.
             </p>
           </div>
         ) : (

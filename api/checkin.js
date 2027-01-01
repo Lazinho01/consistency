@@ -19,6 +19,8 @@ const NON_STOP_FITNESS_CLUBS = [
   { name: 'Non Stop Fitness Pančevo (Tesla)', lat: 44.87374, lon: 20.64476 },
 ];
 
+const MAX_GYM_RADIUS_METERS = 450;
+
 function parseCoord(val) {
   if (typeof val === 'number' && Number.isFinite(val)) return val;
   if (typeof val === 'string' && val.trim()) {
@@ -39,7 +41,7 @@ function distanceMeters(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function findNearestNonStopFitness(lat, lon) {
+export function findNearestClub(lat, lon) {
   let nearest = null;
   let minDist = Infinity;
   for (const club of NON_STOP_FITNESS_CLUBS) {
@@ -49,37 +51,12 @@ function findNearestNonStopFitness(lat, lon) {
       nearest = club;
     }
   }
-  // Match if within 450 meters of a known Non Stop Fitness club
-  if (nearest && minDist <= 450) {
-    return nearest.name;
-  }
-  return null;
+  return nearest ? { name: nearest.name, distanceMeters: minDist } : null;
 }
 
-async function reverseGeocodeFallback(lat, lon) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3000);
-  try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=sr-Latn`;
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'ConsistencyFitnessApp/1.0' },
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const addr = data?.address ?? {};
-    const area = addr.neighbourhood || addr.suburb || addr.quarter || addr.city_district;
-    const road = addr.road;
-    if (data?.name && !/^\d+$/.test(data.name)) {
-      return area ? `${data.name} (${area})` : data.name;
-    }
-    if (area && road) return `${area} · ${road}`;
-    return area || road || addr.city || null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
+function formatDistance(meters) {
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(1)} km`;
 }
 
 export default async function handler(req, res) {
@@ -110,10 +87,31 @@ export default async function handler(req, res) {
   const lat = parseCoord(req.query?.lat ?? body.lat);
   const lon = parseCoord(req.query?.lon ?? body.lon);
 
-  if (!gymName && lat !== null && lon !== null) {
-    gymName =
-      findNearestNonStopFitness(lat, lon) || (await reverseGeocodeFallback(lat, lon)) || null;
-    if (gymName) gymName = gymName.slice(0, 100);
+  if (!gymName) {
+    if (lat === null || lon === null) {
+      return res.status(200).json({
+        ok: true,
+        logged: false,
+        ignored: true,
+        message: 'Nedostaju GPS koordinate — ulazak nije zabeležen.',
+      });
+    }
+
+    const nearest = findNearestClub(lat, lon);
+    if (!nearest || nearest.distanceMeters > MAX_GYM_RADIUS_METERS) {
+      return res.status(200).json({
+        ok: true,
+        logged: false,
+        ignored: true,
+        nearest_club: nearest?.name ?? null,
+        distance_m: nearest ? Math.round(nearest.distanceMeters) : null,
+        message: nearest
+          ? `Nisi kod teretane (najbliži klub: ${nearest.name}, ${formatDistance(nearest.distanceMeters)}) — ulazak nije zabeležen.`
+          : 'Nisi kod teretane — ulazak nije zabeležen.',
+      });
+    }
+
+    gymName = nearest.name;
   }
 
   try {
@@ -153,6 +151,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       ok: true,
+      logged: true,
       duplicate: Boolean(data.duplicate),
       checked_in_at: data.checked_in_at,
       gym_name: resolvedGym || null,
