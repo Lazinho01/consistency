@@ -4,6 +4,7 @@ export type IngredientUnit = 'g' | 'ml' | 'porcija';
 export type IngredientSource = 'manual' | 'openfoodfacts' | 'seed';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type IntakeTiming = 'before_meal' | 'with_meal' | 'after_meal' | 'anytime';
+export type SplitColor = 'emerald' | 'cyan' | 'violet' | 'amber' | 'rose';
 
 export const INGREDIENT_CATEGORIES = [
   'Gotova jela',
@@ -120,6 +121,7 @@ export interface GymCheckin {
   user_id: string;
   checked_in_at: string;
   gym_name?: string | null;
+  split_id?: string | null;
   source: 'shortcut' | 'manual';
   created_at: string;
 }
@@ -156,6 +158,43 @@ export interface StepLog {
   logged_date: string;
   steps: number;
   updated_at: string;
+}
+
+export interface WorkoutSplit {
+  id: string;
+  user_id: string;
+  name: string;
+  color: SplitColor;
+  notes: string | null;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface WorkoutExercise {
+  id: string;
+  user_id: string;
+  split_id: string;
+  name: string;
+  target_sets: number;
+  target_reps: string;
+  best_weight_kg: number | null;
+  best_reps: number | null;
+  best_achieved_at: string | null;
+  notes: string | null;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface WorkoutSetLog {
+  id: string;
+  user_id: string;
+  exercise_id: string;
+  logged_date: string;
+  set_number: number;
+  weight_kg: number;
+  reps: number;
+  is_pr: boolean;
+  created_at: string;
 }
 
 export interface PartnerLink {
