@@ -297,6 +297,12 @@ export function FoodPage() {
                           {ing.category}
                         </span>
                       )}
+                      {ing.unit !== 'porcija' && Number(ing.piece_grams) > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-cyan-500/10 text-[10px] text-cyan-300 shrink-0">
+                          1 {ing.piece_label || 'kom'} ≈ {Number(ing.piece_grams)}
+                          {ing.unit}
+                        </span>
+                      )}
                       {ing.barcode && (
                         <span className="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] text-slate-400 shrink-0">
                           barkod

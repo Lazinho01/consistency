@@ -35,6 +35,8 @@ export function IngredientFormModal({
   const [category, setCategory] = useState<string>('Ostalo');
   const [barcode, setBarcode] = useState('');
   const [unit, setUnit] = useState<IngredientUnit>('g');
+  const [pieceGrams, setPieceGrams] = useState('');
+  const [pieceLabel, setPieceLabel] = useState('kom');
   const [kcal, setKcal] = useState('');
   const [protein, setProtein] = useState('');
   const [carbs, setCarbs] = useState('');
@@ -52,6 +54,8 @@ export function IngredientFormModal({
       setCategory(editing.category ?? 'Ostalo');
       setBarcode(editing.barcode ?? '');
       setUnit(editing.unit);
+      setPieceGrams(editing.piece_grams ? String(editing.piece_grams) : '');
+      setPieceLabel(editing.piece_label || 'kom');
       setKcal(String(editing.kcal_per_100g));
       setProtein(String(editing.protein_per_100g));
       setCarbs(String(editing.carbs_per_100g));
@@ -62,6 +66,8 @@ export function IngredientFormModal({
       setCategory('Ostalo');
       setBarcode(prefillOff.barcode);
       setUnit(prefillOff.unit);
+      setPieceGrams('');
+      setPieceLabel('kom');
       setKcal(String(prefillOff.kcal_per_100g));
       setProtein(String(prefillOff.protein_per_100g));
       setCarbs(String(prefillOff.carbs_per_100g));
@@ -72,6 +78,8 @@ export function IngredientFormModal({
       setCategory('Ostalo');
       setBarcode(prefillBarcode ?? '');
       setUnit('g');
+      setPieceGrams('');
+      setPieceLabel('kom');
       setKcal('');
       setProtein('0');
       setCarbs('0');
@@ -103,6 +111,15 @@ export function IngredientFormModal({
     setSaving(true);
     try {
       const cleanBarcode = barcode.trim() || null;
+      const parsedPiece =
+        unit !== 'porcija' && pieceGrams.trim()
+          ? Number(pieceGrams.replace(',', '.'))
+          : null;
+      const cleanPieceGrams =
+        parsedPiece !== null && Number.isFinite(parsedPiece) && parsedPiece > 0
+          ? parsedPiece
+          : null;
+      const cleanPieceLabel = cleanPieceGrams ? pieceLabel.trim() || 'kom' : null;
       const source: IngredientSource = editing
         ? editing.source
         : prefillOff
@@ -118,6 +135,8 @@ export function IngredientFormModal({
             category,
             barcode: cleanBarcode,
             unit,
+            piece_grams: cleanPieceGrams,
+            piece_label: cleanPieceLabel,
             kcal_per_100g: parsedKcal,
             protein_per_100g: parsedProtein,
             carbs_per_100g: parsedCarbs,
@@ -139,6 +158,8 @@ export function IngredientFormModal({
             category,
             barcode: cleanBarcode,
             unit,
+            piece_grams: cleanPieceGrams,
+            piece_label: cleanPieceLabel,
             kcal_per_100g: parsedKcal,
             protein_per_100g: parsedProtein,
             carbs_per_100g: parsedCarbs,
@@ -293,6 +314,41 @@ export function IngredientFormModal({
               />
             </div>
           </div>
+
+          {unit !== 'porcija' && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs text-slate-400 pl-1">
+                  Težina 1 komada ({unit}, opciono)
+                </label>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.1"
+                  min="0"
+                  value={pieceGrams}
+                  onChange={(e) => setPieceGrams(e.target.value)}
+                  placeholder="npr. 60"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-slate-400 pl-1">Naziv jedinice</label>
+                <select
+                  value={pieceLabel}
+                  onChange={(e) => setPieceLabel(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="kom">kom</option>
+                  <option value="parče">parče</option>
+                  <option value="kašika">kašika</option>
+                  <option value="kašičica">kašičica</option>
+                  <option value="merica">merica</option>
+                  <option value="kockica">kockica</option>
+                </select>
+              </div>
+            </div>
+          )}
 
           <div className="pt-1">
             <p className="text-xs font-medium text-slate-300 mb-2 pl-1">
