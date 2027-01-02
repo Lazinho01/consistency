@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Dumbbell, MapPin, Trash2 } from 'lucide-react';
-import type { GymCheckin } from '../types/database';
+import type { GymCheckin, WorkoutSplit } from '../types/database';
 
 interface GymMonthlyCardProps {
   title: string;
@@ -8,9 +8,11 @@ interface GymMonthlyCardProps {
   monthIndex: number; // 0-11
   checkins: GymCheckin[];
   accent?: 'emerald' | 'violet';
+  splits?: WorkoutSplit[];
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onDelete?: (id: string) => void;
+  onTagSplit?: (checkinId: string, splitId: string | null) => void;
 }
 
 const WEEKDAYS = ['Pon', 'Uto', 'Sre', 'Čet', 'Pet', 'Sub', 'Ned'];
@@ -51,9 +53,11 @@ export function GymMonthlyCard({
   monthIndex,
   checkins,
   accent = 'emerald',
+  splits = [],
   onPrevMonth,
   onNextMonth,
   onDelete,
+  onTagSplit,
 }: GymMonthlyCardProps) {
   const today = new Date();
   const isCurrentMonth = today.getFullYear() === year && today.getMonth() === monthIndex;
@@ -197,17 +201,34 @@ export function GymMonthlyCard({
                     </p>
                   )}
                 </div>
-                {onDelete && (
-                  <button
-                    type="button"
-                    onClick={() => onDelete(c.id)}
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0"
-                    aria-label="Obriši ulazak"
-                    title="Obriši slučajan ulazak"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onTagSplit && splits.length > 0 && (
+                    <select
+                      value={c.split_id ?? ''}
+                      onChange={(e) => onTagSplit(c.id, e.target.value || null)}
+                      className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 focus:outline-none focus:border-emerald-500 max-w-[105px]"
+                      aria-label="Označi tip treninga"
+                    >
+                      <option value="">Trening...</option>
+                      {splits.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {onDelete && (
+                    <button
+                      type="button"
+                      onClick={() => onDelete(c.id)}
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0"
+                      aria-label="Obriši ulazak"
+                      title="Obriši slučajan ulazak"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </li>
             );
           })}

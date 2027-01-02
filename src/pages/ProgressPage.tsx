@@ -11,12 +11,20 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Loader2, Plus, Scale, Trash2 } from 'lucide-react';
+import { BarChart3, Dumbbell, Loader2, Plus, Scale, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { getTodayISO, round0, round1, shiftDateISO } from '../lib/nutrition';
 import { GymMonthlyCard } from '../components/GymMonthlyCard';
-import type { FoodLog, GymCheckin, StepLog, WaterLog, WeightLog } from '../types/database';
+import { WorkoutsSection } from '../components/WorkoutsSection';
+import type {
+  FoodLog,
+  GymCheckin,
+  StepLog,
+  WaterLog,
+  WeightLog,
+  WorkoutSplit,
+} from '../types/database';
 
 type RangeDays = 7 | 30 | 90;
 
@@ -27,8 +35,10 @@ function shortDateLabel(dateISO: string): string {
 
 export function ProgressPage() {
   const { user, profile } = useAuth();
+  const [subTab, setSubTab] = useState<'workouts' | 'stats'>('workouts');
   const [range, setRange] = useState<RangeDays>(30);
   const [loading, setLoading] = useState(true);
+  const [splits, setSplits] = useState<WorkoutSplit[]>([]);
 
   const [weightLogs, setWeightLogs] = useState<WeightLog[]>([]);
   const [foodLogs, setFoodLogs] = useState<Pick<FoodLog, 'logged_date' | 'kcal'>[]>([]);
@@ -143,6 +153,18 @@ export function ProgressPage() {
     }
   };
 
+  const handleTagCheckinSplit = async (checkinId: string, splitId: string | null) => {
+    const { error: updErr } = await supabase
+      .from('gym_checkins')
+      .update({ split_id: splitId })
+      .eq('id', checkinId);
+    if (!updErr) {
+      setGymCheckins((prev) =>
+        prev.map((c) => (c.id === checkinId ? { ...c, split_id: splitId } : c))
+      );
+    }
+  };
+
   const shiftGymMonth = (delta: number) => {
     setGymMonth((prev) => {
       const dt = new Date(prev.year, prev.monthIndex + delta, 1);
@@ -217,26 +239,72 @@ export function ProgressPage() {
       <header className="pt-1 flex items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold tracking-tight">Napredak</h1>
-          <p className="text-xs text-slate-400">Telesna težina i trend kalorija/vode</p>
+          <p className="text-xs text-slate-400">
+            {subTab === 'workouts'
+              ? 'Treninzi, vežbe, PR-ovi i dolasci u teretanu'
+              : 'Telesna težina i trend koraka, kalorija i vode'}
+          </p>
         </div>
 
-        <div className="flex bg-slate-900 p-1 rounded-2xl border border-slate-800 text-xs">
-          {([7, 30, 90] as RangeDays[]).map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => setRange(d)}
-              className={`px-2.5 py-1 rounded-xl font-semibold transition ${
-                range === d ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'
-              }`}
-            >
-              {d}d
-            </button>
-          ))}
-        </div>
+        {subTab === 'stats' && (
+          <div className="flex bg-slate-900 p-1 rounded-2xl border border-slate-800 text-xs">
+            {([7, 30, 90] as RangeDays[]).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setRange(d)}
+                className={`px-2.5 py-1 rounded-xl font-semibold transition ${
+                  range === d ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'
+                }`}
+              >
+                {d}d
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
-      {/* Weight Stats Row */}
+      {/* Sub-tab switcher: Treninzi | Statistika */}
+      <div className="grid grid-cols-2 bg-slate-900 p-1 rounded-2xl border border-slate-800">
+        <button
+          type="button"
+          onClick={() => setSubTab('workouts')}
+          className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+            subTab === 'workouts' ? 'bg-slate-800 text-white shadow' : 'text-slate-400'
+          }`}
+        >
+          <Dumbbell className="w-3.5 h-3.5" /> Treninzi
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('stats')}
+          className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+            subTab === 'stats' ? 'bg-slate-800 text-white shadow' : 'text-slate-400'
+          }`}
+        >
+          <BarChart3 className="w-3.5 h-3.5" /> Statistika
+        </button>
+      </div>
+
+      {subTab === 'workouts' ? (
+        <div className="space-y-4">
+          <WorkoutsSection onSplitsLoaded={setSplits} />
+
+          <GymMonthlyCard
+            title="Teretana — Dolasci"
+            year={gymMonth.year}
+            monthIndex={gymMonth.monthIndex}
+            checkins={gymCheckins}
+            splits={splits}
+            onPrevMonth={() => shiftGymMonth(-1)}
+            onNextMonth={() => shiftGymMonth(1)}
+            onDelete={(id) => void handleDeleteCheckin(id)}
+            onTagSplit={(cid, sid) => void handleTagCheckinSplit(cid, sid)}
+          />
+        </div>
+      ) : (
+        <>
+          {/* Weight Stats Row */}
       <div className="grid grid-cols-3 gap-2.5">
         <div className="rounded-2xl bg-slate-900/75 border border-slate-800 p-3 text-center">
           <p className="text-[11px] text-slate-400">Trenutno</p>
@@ -329,17 +397,6 @@ export function ProgressPage() {
         </div>
       ) : (
         <>
-          {/* Monthly Gym Check-ins Calendar */}
-          <GymMonthlyCard
-            title="Teretana — Dolasci"
-            year={gymMonth.year}
-            monthIndex={gymMonth.monthIndex}
-            checkins={gymCheckins}
-            onPrevMonth={() => shiftGymMonth(-1)}
-            onNextMonth={() => shiftGymMonth(1)}
-            onDelete={(id) => void handleDeleteCheckin(id)}
-          />
-
           {/* Weight Chart */}
           <section className="rounded-3xl bg-slate-900/75 border border-slate-800 p-4 space-y-3">
             <h2 className="text-sm font-semibold">Grafikon telesne težine (kg)</h2>
@@ -524,6 +581,8 @@ export function ProgressPage() {
               </ul>
             )}
           </section>
+        </>
+      )}
         </>
       )}
     </div>
