@@ -53,6 +53,8 @@ export interface Ingredient {
   carbs_per_100g: number;
   fat_per_100g: number;
   unit: IngredientUnit;
+  piece_grams?: number | null;
+  piece_label?: string | null;
   source: IngredientSource;
   created_at: string;
 }
